@@ -100,7 +100,11 @@ export function lastTag(cwd) {
 function packedSum(dir) {
   const pkg = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'));
   if (pkg.version !== '0.0.0') throw new Error('package.json must hold version 0.0.0 in a commit');
-  const out = execFileSync('npm', ['pack', '--dry-run', '--json', '--ignore-scripts'], { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+  const opts = { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] };
+  // npm is npm.cmd on Windows, which runs only through a shell.
+  const out = process.platform === 'win32'
+    ? execFileSync('npm pack --dry-run --json --ignore-scripts', { ...opts, shell: true })
+    : execFileSync('npm', ['pack', '--dry-run', '--json', '--ignore-scripts'], opts);
   return JSON.parse(out)[0].shasum;
 }
 
