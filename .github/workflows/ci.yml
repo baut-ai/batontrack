@@ -1,0 +1,70 @@
+# Tests and the name check, on every pull request and as the release's first
+# step (workflow_call). The name check reads the list from the secret
+# FORBIDDEN_NAMES; a fork's run has no secret, so there only the key and the
+# address rules run and the job fails: the maintainer reads the diff and runs
+# the names workflow with the pull request's number.
+name: CI
+
+on:
+  pull_request:
+  workflow_call:
+    secrets:
+      FORBIDDEN_NAMES:
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Tests
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node: [22, 24]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - run: npm test
+      - name: contract.json is what the code makes
+        run: node scripts/contract.mjs --check
+      - name: docs/schema.md is what the migrations make
+        run: node scripts/schema-doc.mjs --check
+      - name: The pages use design tokens only
+        run: node scripts/check-tokens.mjs
+
+  names:
+    name: Names
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: A fork's run has no list
+        if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
+        run: |
+          node scripts/check-names.mjs tree . || true
+          node scripts/check-names.mjs commits HEAD || true
+          echo "::error::the list is not available to a fork's run: a maintainer runs the names workflow with this pull request's number"
+          exit 1
+      - name: The tree, the packed files and every commit
+        env:
+          FORBIDDEN_NAMES: ${{ secrets.FORBIDDEN_NAMES }}
+          REPO: ${{ github.repository }}
+        run: |
+          status=0
+          node scripts/check-names.mjs tree . --repo "$REPO" || status=1
+          node scripts/check-names.mjs pack . --repo "$REPO" || status=1
+          node scripts/check-names.mjs commits HEAD || status=1
+          exit $status
+      - name: The pull request's title and body
+        if: ${{ github.event_name == 'pull_request' }}
+        env:
+          FORBIDDEN_NAMES: ${{ secrets.FORBIDDEN_NAMES }}
+        run: node scripts/check-names.mjs pr "$GITHUB_EVENT_PATH"

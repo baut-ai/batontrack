@@ -1,0 +1,86 @@
+# A release on every push to main that changes what npm pack packs: tests and
+# names first (ci.yml), then the class from scripts/release-class.mjs against
+# the last tag core-v<X.Y.Z>, the version written in the runner only, the name
+# check of the packed files with that version, npm publish with provenance by
+# trusted publishing (no token: npm 11.5.1 or later, a GitHub-hosted runner),
+# the tag and the release notes. One run at a time. The first release is
+# published by hand; until its tag exists this workflow releases nothing.
+name: Release
+
+on:
+  push:
+    branches: [main]
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    uses: ./.github/workflows/ci.yml
+    secrets:
+      FORBIDDEN_NAMES: ${{ secrets.FORBIDDEN_NAMES }}
+
+  release:
+    needs: checks
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - name: npm 11.5.1 or later, for trusted publishing
+        run: npm install -g npm@^11.5.1 && npm --version
+      - name: The class
+        id: class
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=$(git describe --tags --abbrev=0 --match 'core-v*' 2>/dev/null || true)
+          flag=""
+          if [ -n "$tag" ]; then
+            for sha in $(git log --format=%H "$tag..HEAD"); do
+              if gh api "repos/${{ github.repository }}/commits/$sha/pulls" --jq '.[].labels[].name' | grep -qx 'release:major'; then flag=--major-label; fi
+            done
+          fi
+          node scripts/release-class.mjs $flag | tee "$RUNNER_TEMP/class.json"
+          echo "version=$(node -e "console.log(require(process.argv[1]).version ?? '')" "$RUNNER_TEMP/class.json")" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+      - name: The version, in the runner only
+        if: ${{ steps.class.outputs.version != '' }}
+        run: npm version "${{ steps.class.outputs.version }}" --no-git-tag-version
+      - name: The packed files with that version
+        if: ${{ steps.class.outputs.version != '' }}
+        env:
+          FORBIDDEN_NAMES: ${{ secrets.FORBIDDEN_NAMES }}
+        run: node scripts/check-names.mjs pack . --repo "${{ github.repository }}"
+      - name: Publish
+        if: ${{ steps.class.outputs.version != '' }}
+        run: npm publish --provenance --access public
+      - name: Tag and notes
+        if: ${{ steps.class.outputs.version != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.class.outputs.version }}
+          SINCE: ${{ steps.class.outputs.tag }}
+        run: |
+          {
+            echo "## Why this release"
+            node -e "for (const r of require(process.argv[1]).reasons) console.log('- ' + r)" "$RUNNER_TEMP/class.json"
+            echo
+            echo "## Pull requests"
+            for sha in $(git log --format=%H "$SINCE..HEAD"); do
+              gh api "repos/${{ github.repository }}/commits/$sha/pulls" --jq '.[] | "- #\(.number) \(.title)"'
+            done | sort -u
+          } > "$RUNNER_TEMP/notes.md"
+          gh release create "core-v$VERSION" --target "$GITHUB_SHA" --title "core $VERSION" --notes-file "$RUNNER_TEMP/notes.md"

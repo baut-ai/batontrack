@@ -1,0 +1,1274 @@
+{
+  "tools": {
+    "whoami": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "task_get": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string",
+          "description": "t<n>, e<n>, or a legacy key"
+        }
+      },
+      "required": [
+        "key"
+      ],
+      "additionalProperties": false
+    },
+    "tasks_query": {
+      "type": "object",
+      "properties": {
+        "view": {
+          "type": "string",
+          "description": "the view name"
+        },
+        "role": {
+          "type": "string",
+          "description": "default: your own actor"
+        },
+        "since": {
+          "type": "string",
+          "description": "ISO time, for inbox and events"
+        },
+        "status": {
+          "type": "string",
+          "description": "board, epics"
+        },
+        "assignee": {
+          "type": "string",
+          "description": "board"
+        },
+        "reviewer": {
+          "type": "string",
+          "description": "board"
+        },
+        "epic": {
+          "type": "string",
+          "description": "board, epic_children"
+        },
+        "label": {
+          "type": "string",
+          "description": "board"
+        },
+        "days": {
+          "type": "number",
+          "description": "done_recent, default 7"
+        },
+        "text": {
+          "type": "string",
+          "description": "search"
+        },
+        "key": {
+          "type": "string",
+          "description": "events"
+        },
+        "who": {
+          "type": "string",
+          "description": "events: an actor"
+        },
+        "full": {
+          "type": "boolean",
+          "description": "Issue shape instead of Row"
+        },
+        "limit": {
+          "type": "number"
+        },
+        "cursor": {
+          "type": "string",
+          "description": "from the previous page"
+        }
+      },
+      "required": [
+        "view"
+      ],
+      "additionalProperties": false
+    },
+    "task_create": {
+      "type": "object",
+      "properties": {
+        "epic": {
+          "type": "string",
+          "description": "the open epic, e<n>"
+        },
+        "summary": {
+          "type": "string",
+          "description": "one line"
+        },
+        "assignee": {
+          "type": "string",
+          "description": "a participant"
+        },
+        "reviewer": {
+          "type": "string",
+          "description": "a participant, not the assignee"
+        },
+        "labels": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "labels from the registry"
+        },
+        "priority": {
+          "type": "string",
+          "description": "Highest, High, Medium, Low, Lowest"
+        },
+        "checklist": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "the checklist, one item per entry"
+        },
+        "description": {
+          "type": "string",
+          "description": "Markdown"
+        },
+        "blocks": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "keys this task blocks"
+        },
+        "blocked_by": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "keys that block it"
+        },
+        "start_at": {
+          "type": "string",
+          "description": "YYYY-MM-DD"
+        },
+        "flag": {
+          "type": "boolean",
+          "description": "a question for an owner"
+        },
+        "dry_run": {
+          "type": "boolean",
+          "description": "Run every rule and write nothing."
+        },
+        "return": {
+          "type": "string",
+          "enum": [
+            "issue"
+          ],
+          "description": "Add the issue as it now stands."
+        }
+      },
+      "required": [
+        "epic",
+        "summary",
+        "assignee",
+        "reviewer",
+        "priority",
+        "checklist"
+      ],
+      "additionalProperties": false
+    },
+    "task_update": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string",
+          "description": "t<n>, e<n>, or a legacy key"
+        },
+        "summary": {
+          "type": "string",
+          "description": "one line"
+        },
+        "priority": {
+          "type": "string",
+          "description": "priority name"
+        },
+        "labels_add": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "labels"
+        },
+        "labels_remove": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "labels"
+        },
+        "start_at": {
+          "type": "string",
+          "description": "YYYY-MM-DD; an empty string clears it"
+        },
+        "flag": {
+          "type": "boolean"
+        },
+        "epic": {
+          "type": "string",
+          "description": "e<n>"
+        },
+        "assignee": {
+          "type": "string",
+          "description": "a participant"
+        },
+        "dry_run": {
+          "type": "boolean",
+          "description": "Run every rule and write nothing."
+        },
+        "return": {
+          "type": "string",
+          "enum": [
+            "issue"
+          ],
+          "description": "Add the issue as it now stands."
+        }
+      },
+      "required": [
+        "key"
+      ],
+      "additionalProperties": false
+    },
+    "reviewer_set": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string",
+          "description": "t<n>, e<n>, or a legacy key"
+        },
+        "reviewer": {
+          "type": "string",
+          "description": "a participant"
+        },
+        "dry_run": {
+          "type": "boolean",
+          "description": "Run every rule and write nothing."
+        },
+        "return": {
+          "type": "string",
+          "enum": [
+            "issue"
+          ],
+          "description": "Add the issue as it now stands."
+        }
+      },
+      "required": [
+        "key",
+        "reviewer"
+      ],
+      "additionalProperties": false
+    },
+    "task_transition": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string",
+          "description": "t<n>, e<n>, or a legacy key"
+        },
+        "to": {
+          "type": "string",
+          "description": "Selected, In Progress, In Review, QA, Done"
+        },
+        "resolution": {
+          "type": "string",
+          "description": "done or cancelled, with Done"
+        },
+        "dry_run": {
+          "type": "boolean",
+          "description": "Run every rule and write nothing."
+        },
+        "return": {
+          "type": "string",
+          "enum": [
+            "issue"
+          ],
+          "description": "Add the issue as it now stands."
+        }
+      },
+      "required": [
+        "key",
+        "to"
+      ],
+      "additionalProperties": false
+    },
+    "description_set": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string",
+          "description": "t<n>, e<n>, or a legacy key"
+        },
+        "description": {
+          "type": "string",
+          "description": "Markdown"
+        },
+        "dry_run": {
+          "type": "boolean",
+          "description": "Run every rule and write nothing."
+        },
+        "return": {
+          "type": "string",
+          "enum": [
+            "issue"
+          ],
+          "description": "Add the issue as it now stands."
+        }
+      },
+      "required": [
+        "key",
+        "description"
+      ],
+      "additionalProperties": false
+    },
+    "comment_add": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string",
+          "description": "t<n>, e<n>, or a legacy key"
+        },
+        "body": {
+          "type": "string",
+          "description": "Markdown"
+        },
+        "dry_run": {
+          "type": "boolean",
+          "description": "Run every rule and write nothing."
+        }
+      },
+      "required": [
+        "key",
+        "body"
+      ],
+      "additionalProperties": false
+    },
+    "comment_ack": {
+      "type": "object",
+      "properties": {
+        "ids": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "description": "comment ids"
+        },
+        "dry_run": {
+          "type": "boolean",
+          "description": "Run every rule and write nothing."
+        }
+      },
+      "required": [
+        "ids"
+      ],
+      "additionalProperties": false
+    },
+    "checklist_set": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string",
+          "description": "t<n>, e<n>, or a legacy key"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "number"
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "done",
+                  "todo",
+                  "waived"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "state"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "ground": {
+          "type": "string",
+          "description": "required when an item goes to waived: why the reviewer accepts it unmet"
+        },
+        "dry_run": {
+          "type": "boolean",
+          "description": "Run every rule and write nothing."
+        },
+        "return": {
+          "type": "string",
+          "enum": [
+            "issue"
+          ],
+          "description": "Add the issue as it now stands."
+        }
+      },
+      "required": [
+        "key",
+        "items"
+      ],
+      "additionalProperties": false
+    },
+    "checklist_add": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string",
+          "description": "t<n>, e<n>, or a legacy key"
+        },
+        "text": {
+          "type": "string",
+          "description": "one line"
+        },
+        "position": {
+          "type": "number"
+        },
+        "dry_run": {
+          "type": "boolean",
+          "description": "Run every rule and write nothing."
+        }
+      },
+      "required": [
+        "key",
+        "text"
+      ],
+      "additionalProperties": false
+    },
+    "checklist_edit": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string",
+          "description": "t<n>, e<n>, or a legacy key"
+        },
+        "id": {
+          "type": "number"
+        },
+        "text": {
+          "type": "string",
+          "description": "one line"
+        },
+        "position": {
+          "type": "number"
+        },
+        "dry_run": {
+          "type": "boolean",
+          "description": "Run every rule and write nothing."
+        },
+        "return": {
+          "type": "string",
+          "enum": [
+            "issue"
+          ],
+          "description": "Add the issue as it now stands."
+        }
+      },
+      "required": [
+        "key",
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "checklist_remove": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string",
+          "description": "t<n>, e<n>, or a legacy key"
+        },
+        "id": {
+          "type": "number"
+        },
+        "dry_run": {
+          "type": "boolean",
+          "description": "Run every rule and write nothing."
+        },
+        "return": {
+          "type": "string",
+          "enum": [
+            "issue"
+          ],
+          "description": "Add the issue as it now stands."
+        }
+      },
+      "required": [
+        "key",
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "link_set": {
+      "type": "object",
+      "properties": {
+        "blocker": {
+          "type": "string",
+          "description": "task key"
+        },
+        "blocked": {
+          "type": "string",
+          "description": "task key"
+        },
+        "dry_run": {
+          "type": "boolean",
+          "description": "Run every rule and write nothing."
+        }
+      },
+      "required": [
+        "blocker",
+        "blocked"
+      ],
+      "additionalProperties": false
+    },
+    "link_remove": {
+      "type": "object",
+      "properties": {
+        "blocker": {
+          "type": "string",
+          "description": "task key"
+        },
+        "blocked": {
+          "type": "string",
+          "description": "task key"
+        },
+        "dry_run": {
+          "type": "boolean",
+          "description": "Run every rule and write nothing."
+        }
+      },
+      "required": [
+        "blocker",
+        "blocked"
+      ],
+      "additionalProperties": false
+    },
+    "epic_create": {
+      "type": "object",
+      "properties": {
+        "summary": {
+          "type": "string",
+          "description": "one line"
+        },
+        "priority": {
+          "type": "string",
+          "description": "priority name"
+        },
+        "labels": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "labels from the registry"
+        },
+        "description": {
+          "type": "string",
+          "description": "Markdown"
+        },
+        "checklist": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "the checklist"
+        },
+        "dry_run": {
+          "type": "boolean",
+          "description": "Run every rule and write nothing."
+        },
+        "return": {
+          "type": "string",
+          "enum": [
+            "issue"
+          ],
+          "description": "Add the issue as it now stands."
+        }
+      },
+      "required": [
+        "summary",
+        "priority",
+        "labels",
+        "description"
+      ],
+      "additionalProperties": false
+    },
+    "epic_update": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string",
+          "description": "t<n>, e<n>, or a legacy key"
+        },
+        "summary": {
+          "type": "string",
+          "description": "one line"
+        },
+        "priority": {
+          "type": "string",
+          "description": "priority name"
+        },
+        "labels_add": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "labels"
+        },
+        "labels_remove": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "labels"
+        },
+        "dry_run": {
+          "type": "boolean",
+          "description": "Run every rule and write nothing."
+        },
+        "return": {
+          "type": "string",
+          "enum": [
+            "issue"
+          ],
+          "description": "Add the issue as it now stands."
+        }
+      },
+      "required": [
+        "key"
+      ],
+      "additionalProperties": false
+    },
+    "epic_rollover": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string",
+          "description": "the open epic, e<n>"
+        },
+        "dry_run": {
+          "type": "boolean",
+          "description": "Run every rule and write nothing."
+        },
+        "return": {
+          "type": "string",
+          "enum": [
+            "issue"
+          ],
+          "description": "Add the issue as it now stands."
+        }
+      },
+      "required": [
+        "key"
+      ],
+      "additionalProperties": false
+    },
+    "archive_get": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string",
+          "description": "the legacy key"
+        }
+      },
+      "required": [
+        "key"
+      ],
+      "additionalProperties": false
+    },
+    "roadmap_get": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    }
+  },
+  "views": [
+    "board",
+    "done_recent",
+    "epic_children",
+    "epics",
+    "flagged",
+    "my_queue",
+    "my_reviews",
+    "search"
+  ],
+  "shapes": {
+    "epicCreate": {
+      "event_ids": {
+        "[]": true
+      },
+      "key": true,
+      "ok": true
+    },
+    "create": {
+      "event_ids": {
+        "[]": true
+      },
+      "key": true,
+      "ok": true
+    },
+    "commentAdd": {
+      "comment_id": true,
+      "event_ids": {
+        "[]": true
+      },
+      "key": true,
+      "mentions": {
+        "[]": true
+      },
+      "ok": true
+    },
+    "transition": {
+      "event_ids": {
+        "[]": true
+      },
+      "key": true,
+      "ok": true
+    },
+    "get": {
+      "[]": {
+        "assignee": true,
+        "blocked_by": {
+          "[]": {
+            "key": true,
+            "status": true
+          }
+        },
+        "blocks": {
+          "[]": {
+            "key": true,
+            "status": true
+          }
+        },
+        "checklist": {
+          "[]": {
+            "id": true,
+            "item_key": true,
+            "position": true,
+            "state": true,
+            "text": true,
+            "updated_at": true,
+            "updated_by": true
+          }
+        },
+        "comments": {
+          "items": {
+            "[]": {
+              "acks": {
+                "[]": true
+              },
+              "author": true,
+              "body": true,
+              "created_at": true,
+              "id": true,
+              "mentions": {
+                "[]": true
+              }
+            }
+          },
+          "total": true
+        },
+        "created_at": true,
+        "created_by": true,
+        "desc_rev": true,
+        "description": true,
+        "epic": true,
+        "events": {
+          "[]": {
+            "actor": true,
+            "at": true,
+            "field": true,
+            "from": true,
+            "id": true,
+            "item": true,
+            "kind": true,
+            "to": true
+          }
+        },
+        "flag": true,
+        "key": true,
+        "kind": true,
+        "labels": {
+          "[]": true
+        },
+        "legacy_key": true,
+        "priority": true,
+        "resolution": true,
+        "resolved_at": true,
+        "reviewer": true,
+        "start_at": true,
+        "status": true,
+        "summary": true,
+        "updated_at": true
+      }
+    },
+    "getEpic": {
+      "assignee": true,
+      "blocked_by": {
+        "[]": true
+      },
+      "blocks": {
+        "[]": true
+      },
+      "checklist": {
+        "[]": {
+          "id": true,
+          "item_key": true,
+          "position": true,
+          "state": true,
+          "text": true,
+          "updated_at": true,
+          "updated_by": true
+        }
+      },
+      "comments": {
+        "items": {
+          "[]": true
+        },
+        "total": true
+      },
+      "created_at": true,
+      "created_by": true,
+      "desc_rev": true,
+      "description": true,
+      "epic": true,
+      "events": {
+        "[]": {
+          "actor": true,
+          "at": true,
+          "field": true,
+          "from": true,
+          "id": true,
+          "item": true,
+          "kind": true,
+          "to": true
+        }
+      },
+      "flag": true,
+      "key": true,
+      "kind": true,
+      "labels": {
+        "[]": true
+      },
+      "legacy_key": true,
+      "priority": true,
+      "resolution": true,
+      "resolved_at": true,
+      "reviewer": true,
+      "start_at": true,
+      "status": true,
+      "succeeds": true,
+      "successor": true,
+      "summary": true,
+      "updated_at": true
+    },
+    "query": {
+      "cursor": true,
+      "items": {
+        "[]": {
+          "assignee": true,
+          "blocked_by_open": true,
+          "blocks_open": true,
+          "checklist": {
+            "done": true,
+            "total": true,
+            "waived": true
+          },
+          "epic": true,
+          "flag": true,
+          "key": true,
+          "kind": true,
+          "labels": {
+            "[]": true
+          },
+          "legacy_key": true,
+          "priority": true,
+          "reviewer": true,
+          "start_at": true,
+          "status": true,
+          "summary": true,
+          "updated_at": true
+        }
+      },
+      "total": true,
+      "view": true
+    },
+    "roadmap": {
+      "completed": {
+        "[]": true
+      },
+      "epics": {
+        "[]": {
+          "items": {
+            "[]": {
+              "assignee": true,
+              "blockers": {
+                "[]": true
+              },
+              "blockers_cut": true,
+              "key": true,
+              "next": {
+                "actor": true,
+                "as": true,
+                "key": true
+              },
+              "resolution": true,
+              "reviewer": true,
+              "state": true,
+              "status": true,
+              "summary": true
+            }
+          },
+          "key": true,
+          "keys": {
+            "[]": true
+          },
+          "progress": {
+            "cancelled": true,
+            "done": true,
+            "share": true,
+            "total": true
+          },
+          "status": true,
+          "summary": true
+        }
+      }
+    }
+  },
+  "methods": {
+    "tracker": [
+      "archiveGet",
+      "board",
+      "checklistAdd",
+      "checklistEdit",
+      "checklistRemove",
+      "checklistSet",
+      "children",
+      "commentAck",
+      "commentAdd",
+      "create",
+      "db",
+      "descriptionSet",
+      "done",
+      "doneWindow",
+      "epicCreate",
+      "epicRollover",
+      "epicUpdate",
+      "epics",
+      "get",
+      "inbox",
+      "issues",
+      "linkRemove",
+      "linkSet",
+      "live",
+      "policy",
+      "query",
+      "resolve",
+      "reviewerSet",
+      "roadmap",
+      "tools",
+      "transition",
+      "update",
+      "whoami"
+    ],
+    "owner": [
+      "ack",
+      "archiveGet",
+      "board",
+      "checklistAdd",
+      "checklistEdit",
+      "checklistRemove",
+      "checklistSet",
+      "comment",
+      "create",
+      "descriptionSet",
+      "done",
+      "epicCreate",
+      "epicUpdate",
+      "epics",
+      "get",
+      "linkRemove",
+      "linkSet",
+      "query",
+      "resolve",
+      "reviewerSet",
+      "roadmap",
+      "transition",
+      "update"
+    ]
+  },
+  "exports": {
+    ".": [
+      "CHECKLIST_TEXT_MAX",
+      "COMMENT_MAX",
+      "DESCRIPTION_MAX",
+      "KINDS",
+      "MAX_LIMIT",
+      "POLICY_API",
+      "PRIORITIES",
+      "RESOLUTIONS",
+      "Refusal",
+      "STATUSES",
+      "SUMMARY_MAX",
+      "above",
+      "archivedRowShape",
+      "archivedShape",
+      "argError",
+      "createTracker",
+      "decodeCursor",
+      "definePolicy",
+      "encodeCursor",
+      "eventShape",
+      "isOpen",
+      "isRefusal",
+      "isoOf",
+      "issueShape",
+      "labelsOf",
+      "parseKey",
+      "priorityRank",
+      "rowShape",
+      "stateOf",
+      "statusRank"
+    ],
+    "./policy": [
+      "VIEWS",
+      "archivedRefusal",
+      "checkAckIds",
+      "checkDate",
+      "checkEnum",
+      "checkLinkSet",
+      "checkNewTaskLinks",
+      "checkNoWriterArg",
+      "checklistOf",
+      "checklistTexts",
+      "commentsOf",
+      "createRegistry",
+      "descriptionText",
+      "existingCommentIds",
+      "issueByKey",
+      "issueByLegacyKey",
+      "labelFitsKind",
+      "labelRow",
+      "listAllows",
+      "mentionsIn",
+      "nearestLabels",
+      "oneLine",
+      "openEpicsByPriority",
+      "requiredText",
+      "stringList",
+      "successorSummary",
+      "waiverComment",
+      "waiverGrounds"
+    ],
+    "./worker": [
+      "LoginError",
+      "actorFromAccess",
+      "createWorker",
+      "entrypoint",
+      "ownerMethods",
+      "pathsOf",
+      "rpcAnswer"
+    ],
+    "./mcp": [
+      "PROTOCOL_VERSION",
+      "PROTOCOL_VERSIONS",
+      "TOOL_DEFS",
+      "TOOL_NAMES",
+      "allowedTools",
+      "handleMcp",
+      "negotiate",
+      "toolsFor",
+      "unknownToolText"
+    ],
+    "./migrations": [
+      "ENGINE_TABLES",
+      "LEDGER",
+      "MIGRATIONS",
+      "classifyMigration",
+      "planMigrations",
+      "schemaShape"
+    ],
+    "./migrations/*.sql": "./migrations/*.sql",
+    "./testing": [
+      "FakeD1"
+    ],
+    "./ui": [
+      "COLUMN_LIMIT",
+      "DONE_DAYS",
+      "LINK_DIRS",
+      "LINK_RESULTS",
+      "OPEN_STATUSES",
+      "PAGE_LIMIT",
+      "TOKENS",
+      "addableLabels",
+      "avatar",
+      "boardHref",
+      "boardViewArgs",
+      "bp",
+      "buildCounts",
+      "buildDesk",
+      "buildKanban",
+      "checklistLabel",
+      "childrenByStatus",
+      "cover",
+      "createDefaults",
+      "epicChip",
+      "epicTone",
+      "escapeHtml",
+      "eventLine",
+      "excerpt",
+      "fetchBoard",
+      "fetchDesk",
+      "fetchDone",
+      "fetchEpicTitles",
+      "fetchIssue",
+      "fetchLinkRows",
+      "fetchOpenEpics",
+      "fetchSummaries",
+      "fetchView",
+      "fetchWholeView",
+      "flagBadge",
+      "fontsHead",
+      "formatTime",
+      "handleUi",
+      "isFirst",
+      "keyLink",
+      "labelsOnBoard",
+      "linkCandidates",
+      "listRow",
+      "loadMarks",
+      "parseMove",
+      "passesFilters",
+      "planAccept",
+      "planAck",
+      "planChecklist",
+      "planComment",
+      "planCreate",
+      "planFields",
+      "planFlag",
+      "planLink",
+      "planMove",
+      "planReturn",
+      "planUnlink",
+      "priority",
+      "readBoardFilters",
+      "readCreateValues",
+      "renderArchivePage",
+      "renderBoardPage",
+      "renderComment",
+      "renderCounts",
+      "renderCreateForm",
+      "renderCreatePage",
+      "renderDesk",
+      "renderDeskPage",
+      "renderEditForm",
+      "renderHistoryPage",
+      "renderInline",
+      "renderIssuePage",
+      "renderKanban",
+      "renderList",
+      "renderMarkdown",
+      "renderRoadmapPage",
+      "renderSearchPage",
+      "renderShowcase",
+      "renderThread",
+      "renderToolbar",
+      "renderTrackerError",
+      "renderTrackerPage",
+      "renderVerdict",
+      "resolveKeys",
+      "runSteps",
+      "stateBadge",
+      "statusBadge",
+      "statusClass",
+      "tagBadge",
+      "tagBadges",
+      "tokensCss",
+      "trackerStyle",
+      "uiHost",
+      "unseenIds",
+      "verdictOf",
+      "who"
+    ],
+    "./package.json": "./package.json"
+  },
+  "policy": {
+    "api": "1.0",
+    "parts": {
+      "policy": [
+        "actors",
+        "api",
+        "fields",
+        "labels",
+        "legacyKeys",
+        "migrations",
+        "roadmap",
+        "rules",
+        "tools",
+        "views",
+        "write"
+      ],
+      "migrations": [
+        "adopt",
+        "dir",
+        "ledger",
+        "tables"
+      ],
+      "rules": [
+        "args",
+        "check",
+        "inline",
+        "load",
+        "replace"
+      ],
+      "tools": [
+        "args",
+        "server",
+        "setFor",
+        "text",
+        "whoami"
+      ],
+      "server": [
+        "instructions",
+        "name",
+        "opens",
+        "signIn",
+        "version"
+      ],
+      "signIn": [
+        "refused",
+        "unconfigured"
+      ]
+    }
+  },
+  "rules": {
+    "base": [
+      "B1",
+      "B2",
+      "B3",
+      "B4",
+      "V4",
+      "V5"
+    ],
+    "steps": [
+      "V4",
+      "V5",
+      "B1",
+      "B2",
+      "B3",
+      "B4"
+    ]
+  },
+  "migrations": [
+    "0001-baseline.sql",
+    "0002-participants.sql"
+  ]
+}

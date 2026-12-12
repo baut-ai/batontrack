@@ -1,0 +1,76 @@
+{
+  "name": "@batontrack/core",
+  "version": "0.0.0",
+  "description": "A task tracker for teams of people and their agents: a Cloudflare Worker over D1, with an MCP server, a REST API and web pages.",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "keywords": [
+    "task-tracker",
+    "mcp",
+    "cloudflare-workers",
+    "d1",
+    "agents"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/baut-ai/batontrack.git"
+  },
+  "bugs": {
+    "url": "https://github.com/baut-ai/batontrack/issues"
+  },
+  "homepage": "https://github.com/baut-ai/batontrack#readme",
+  "bin": {
+    "batontrack": "bin/batontrack.mjs"
+  },
+  "scripts": {
+    "test": "node --test",
+    "contract": "node scripts/contract.mjs",
+    "schema": "node scripts/schema-doc.mjs",
+    "showcase": "node scripts/write-showcase.mjs"
+  },
+  "files": [
+    "index.js",
+    "tracker.js",
+    "policy.js",
+    "pipeline.js",
+    "batch.js",
+    "schema.js",
+    "migrations.js",
+    "testing.js",
+    "worker.js",
+    "mcp.js",
+    "policy-kit.js",
+    "app.js",
+    "routes/*.js",
+    "auth/*.js",
+    "domain/*.js",
+    "ops/*.js",
+    "queries/*.js",
+    "rules/*.js",
+    "ui/*.js",
+    "ui/tokens.json",
+    "bin/batontrack.mjs",
+    "bin/participants.js",
+    "migrations/",
+    "docs/",
+    "contract.json"
+  ],
+  "engines": {
+    "node": ">=22.16.0"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./policy": "./policy-kit.js",
+    "./worker": "./worker.js",
+    "./mcp": "./mcp.js",
+    "./migrations": "./migrations.js",
+    "./migrations/*.sql": "./migrations/*.sql",
+    "./testing": "./testing.js",
+    "./ui": "./ui/index.js",
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

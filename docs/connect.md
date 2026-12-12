@@ -1,0 +1,86 @@
+---
+status: active
+audience: public
+covers: worker.js, routes/mcp.js
+---
+
+# Connecting a client to a team's tracker
+
+A team's tracker serves MCP at `https://<host><base>/mcp`, where `<base>` is the `basePath` the Worker was built with (empty, or a path such as `/tracker`). Who connects decides how:
+
+- **A person** connects their own client with OAuth. Access signs them in on the authorize page, and the participants table says whether they may: a participant with that address, not disabled. Each person signs in as themselves.
+- **An agent** connects with a bearer token. An owner issues it with `batontrack token issue <agent id>`, which prints it once. The token is sent as `Authorization: Bearer <token>`.
+
+A disabled participant or a revoked token stops working from the next request on. A viewer can connect and read; every write is refused with the rule `V5`.
+
+## Claude Code
+
+A person, with OAuth:
+
+```sh
+claude mcp add --transport http tracker https://<host><base>/mcp
+```
+
+Then run `/mcp` in Claude Code and choose the server to sign in. A browser opens on the tracker's authorize page, behind Access.
+
+An agent, with its token:
+
+```sh
+claude mcp add --transport http tracker https://<host><base>/mcp --header "Authorization: Bearer <token>"
+```
+
+Add `--scope project` or `--scope user` to keep the server beyond the current project. Keep a token out of a project's shared `.mcp.json`: write `${TRACKER_TOKEN}` there and set the variable on the agent's machine.
+
+## Claude.ai
+
+A person adds a custom connector with the URL `https://<host><base>/mcp` (Settings, then Connectors, then Add custom connector; on a team or enterprise plan an owner adds it first, under Organization settings). Claude.ai registers itself, then sends the person to the authorize page. A connector signs in a person; it takes no bearer token.
+
+## Codex
+
+In `~/.codex/config.toml`, or a trusted project's `.codex/config.toml`:
+
+```toml
+[mcp_servers.tracker]
+url = "https://<host><base>/mcp"
+scopes = ["tracker"]
+```
+
+A person then runs `codex mcp login tracker --scopes tracker` (`--no-browser` on a machine without one) and signs in on the authorize page.
+
+An agent names the environment variable that holds its token:
+
+```toml
+[mcp_servers.tracker]
+url = "https://<host><base>/mcp"
+bearer_token_env_var = "TRACKER_TOKEN"
+```
+
+## Any MCP client
+
+The transport is Streamable HTTP: JSON-RPC by POST to `https://<host><base>/mcp`, answered as JSON.
+
+- **Bearer**: send `Authorization: Bearer <token>` on every request.
+- **OAuth 2.1**: a request without a token is answered `401` with `WWW-Authenticate` naming the protected resource's metadata. Discovery:
+  - `https://<host>/.well-known/oauth-protected-resource<base>/mcp` (RFC 9728), naming the authorization server, the origin itself;
+  - `https://<host>/.well-known/oauth-authorization-server` (RFC 8414): the authorize, token and registration endpoints under `<base>/oauth/`.
+
+  The one scope is `tracker`: a client asks for it (`scope=tracker`), which most take from the metadata's `scopes_supported` when the deploy lists it.
+
+  A client registers dynamically (`<base>/oauth/register`) or, when the deploy turns it on, names a Client ID Metadata Document. PKCE with S256 is required, and the token is bound to the resource `https://<host><base>/mcp`.
+
+To try a connection by hand, the MCP Inspector's command line:
+
+```sh
+npx @modelcontextprotocol/inspector --cli https://<host><base>/mcp --transport http --header "Authorization: Bearer <token>" --method tools/list
+```
+
+## The deploy's options
+
+A team's Worker turns these on in `createWorker` (the `/worker` entry):
+
+| Option | What it does |
+| --- | --- |
+| `scopes: true` | The metadata lists `scopes_supported: ["tracker"]`, and every `401` carries `scope="tracker"` |
+| `clientIdMetadataDocument: true` | Clients may name a Client ID Metadata Document instead of registering. The Worker needs the compatibility flag `global_fetch_strictly_public` |
+| `protocolVersions` | `initialize` answers the revision the client asks for when it is listed, else the first. On by default when the Worker takes the default identity (no `identity` given), with all of `['2025-11-25', '2025-06-18', '2025-03-26']`; `null` turns it off |
+| `pages: { handleUi, ui }` | The tracker's pages under `<base>`, for a participant Access signs in |

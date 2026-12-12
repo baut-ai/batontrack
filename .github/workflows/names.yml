@@ -1,0 +1,58 @@
+# The name check of a fork's pull request, started by a maintainer after
+# reading its diff: the pull request's head is fetched as data, main's checker
+# reads it with the list, and the status `names` is set on that head. No code
+# of the fork runs: npm pack runs with --ignore-scripts.
+name: Names of a pull request
+
+on:
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: The pull request's number
+        required: true
+        type: number
+
+permissions:
+  contents: read
+  pull-requests: read
+  statuses: write
+
+jobs:
+  names:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Fetch the pull request as data
+        id: head
+        run: |
+          git fetch origin "refs/pull/${{ inputs.pr }}/head"
+          echo "sha=$(git rev-parse FETCH_HEAD)" >> "$GITHUB_OUTPUT"
+          git worktree add --detach "$RUNNER_TEMP/pr" FETCH_HEAD
+          gh api "repos/${{ github.repository }}/pulls/${{ inputs.pr }}" --jq '{pull_request: {title, body}}' > "$RUNNER_TEMP/event.json"
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: Check
+        id: check
+        env:
+          FORBIDDEN_NAMES: ${{ secrets.FORBIDDEN_NAMES }}
+          REPO: ${{ github.repository }}
+        run: |
+          status=0
+          node scripts/check-names.mjs tree "$RUNNER_TEMP/pr" --repo "$REPO" || status=1
+          node scripts/check-names.mjs pack "$RUNNER_TEMP/pr" --repo "$REPO" || status=1
+          node scripts/check-names.mjs commits "${{ steps.head.outputs.sha }}" || status=1
+          node scripts/check-names.mjs pr "$RUNNER_TEMP/event.json" || status=1
+          exit $status
+      - name: Set the status on the head
+        if: ${{ always() && steps.head.outputs.sha }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          state=${{ steps.check.outcome == 'success' && 'success' || 'failure' }}
+          gh api "repos/${{ github.repository }}/statuses/${{ steps.head.outputs.sha }}" -f state="$state" -f context=names -f description="names: $state"
