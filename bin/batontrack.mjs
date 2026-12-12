@@ -11,6 +11,7 @@
  *   batontrack token issue <id> [--label <text>]       prints the token once
  *   batontrack token revoke <hash-prefix|label>
  *   batontrack token list [<id>]
+ *   batontrack migrate [--non-additive <file>]       the engine's migrations the database needs
  *
  * Every command takes --local or --remote (one of them, said every time),
  * --as <owner id> for a change (the first participant adds itself), and the
@@ -27,10 +28,11 @@ import { readFileSync, realpathSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { migrate } from './migrate.js';
 import { CliError, plan, readState, tokenOf } from './participants.js';
 import { sha256Hex } from '../auth/participants.js';
 
-const USAGE = `usage: batontrack participant add|level|caption|disable|enable|list ... | token issue|revoke|list ...
+const USAGE = `usage: batontrack participant add|level|caption|disable|enable|list ... | token issue|revoke|list ... | migrate
        options: --local | --remote, --database <name> | --config <wrangler.toml>, --as <owner id>`;
 
 /** argv after the command words: { positional, options }. */
@@ -56,6 +58,11 @@ export function commandOf(argv) {
   const [id, value] = positional;
   if (group === 'participant' && ['add', 'level', 'caption', 'disable', 'enable', 'list'].includes(verb)) return { ...options, verb, id, value };
   if (group === 'token' && ['issue', 'revoke', 'list'].includes(verb)) return { ...options, verb: `token-${verb}`, id, value };
+  if (group === 'migrate') {
+    const all = parseArgs(argv.slice(1));
+    if (all.positional.length) throw new CliError(USAGE);
+    return { ...all.options, verb: 'migrate' };
+  }
   throw new CliError(USAGE);
 }
 
@@ -115,8 +122,9 @@ export function wranglerRunner({ database, where, command = wranglerCommand() })
 }
 
 /** Runs one command; `run(sql)` answers the rows of each statement. Answers the lines to print. */
-export async function main(argv, { run, now = () => new Date().toISOString(), random = (n) => randomBytes(n) } = {}) {
+export async function main(argv, { run, now = () => new Date().toISOString(), random = (n) => randomBytes(n), files } = {}) {
   const command = commandOf(argv);
+  if (command.verb === 'migrate') return migrate({ run, nonAdditive: typeof command['non-additive'] === 'string' ? command['non-additive'] : null, ...(files ? { files } : {}) });
   const [participants, tokens] = await Promise.all(readState().map(async (sql) => (await run(sql))[0]));
   const context = { now: now(), by: typeof command.as === 'string' ? command.as : null };
   if (command.verb === 'token-issue') {
