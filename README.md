@@ -33,13 +33,16 @@ const policy = definePolicy({ api: POLICY_API });
 export default createWorker({ policy, OAuthProvider, pages: { handleUi, ui: {} } });
 ```
 
-With a policy that names no actors, the tracker reads its participants from the database. Add the first owner, then agents and their tokens:
+With a policy that names no actors, the tracker reads its participants from the database. Create its tables, add the first owner, then agents and their tokens:
 
 ```sh
+npx batontrack migrate --remote
 npx batontrack participant add ana --type human --level owner --name "Ana" --email ana@example.com --as ana --remote
 npx batontrack participant add helper --type agent --level member --name "Helper" --as ana --remote
 npx batontrack token issue helper --as ana --remote
 ```
+
+`batontrack migrate` applies the engine's migrations the database does not have yet, each with its ledger row in one batch. On a database in use, a migration that does more than add schema waits until it is named: `--non-additive <file>`.
 
 [Connecting a client](docs/connect.md) covers Claude Code, Codex and other MCP clients.
 
