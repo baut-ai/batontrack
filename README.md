@@ -13,6 +13,14 @@ A task tracker for a team of people and their agents. It runs as one Cloudflare 
 
 ## Install
 
+A new team's project, with its Worker, its CI, deploy and update workflows:
+
+```sh
+npm create @batontrack my-tracker
+```
+
+Its README walks through the database, Access and the first deploy. Into an existing project:
+
 ```sh
 npm install @batontrack/core
 ```
@@ -25,10 +33,12 @@ Node 22.16 or later for the tests and the CLI; the Worker runs on Cloudflare's r
 import { WorkerEntrypoint } from 'cloudflare:workers';
 import { OAuthProvider } from '@cloudflare/workers-oauth-provider';
 import { definePolicy, POLICY_API } from '@batontrack/core';
+import { TOOL_NAMES } from '@batontrack/core/mcp';
 import { createWorker } from '@batontrack/core/worker';
 import { handleUi } from '@batontrack/core/ui';
 
-const policy = definePolicy({ api: POLICY_API });
+// Every participant lists every tool; a viewer's writes are still refused.
+const policy = definePolicy({ api: POLICY_API, tools: { setFor: () => [...TOOL_NAMES] } });
 
 export default createWorker({ policy, OAuthProvider, pages: { handleUi, ui: {} } });
 ```

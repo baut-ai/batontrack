@@ -1,0 +1,25 @@
+# The team's tracker on Cloudflare. README.md says how to fill the ids.
+name = "{{name}}"
+main = "src/index.js"
+compatibility_date = "2026-08-01"
+compatibility_flags = ["global_fetch_strictly_public"]
+preview_urls = false
+
+# The board: every task, comment and participant. `batontrack migrate`
+# creates and updates its tables.
+[[d1_databases]]
+binding = "DB"
+database_name = "{{name}}"
+database_id = "<the id wrangler d1 create printed>"
+
+# The grants of people's OAuth clients.
+[[kv_namespaces]]
+binding = "OAUTH_KV"
+id = "<the id wrangler kv namespace create printed>"
+
+[vars]
+# Where the tracker is served, without a trailing slash.
+PUBLIC_ORIGIN = "https://<the tracker's host>"
+# The team's Cloudflare Access: its domain, and the application's audience tag.
+ACCESS_TEAM_DOMAIN = "<team>.cloudflareaccess.com"
+ACCESS_AUD = "<the Access application's audience tag>"
