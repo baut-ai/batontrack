@@ -10,7 +10,7 @@ import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { KEY, blankOwnUrls, githubAddress, ownUrls, parsePatterns, pathTags, run } from './check-names.mjs';
+import { KEY, blankOwnUrls, commitLines, githubAddress, ownUrls, parsePatterns, pathTags, run } from './check-names.mjs';
 import { cssComments, hashComments, htmlComments, jsComments, markdownProse, proseOf, sqlComments, withoutCodeSpans } from './prose.mjs';
 
 const LIST = '# made-up names\nacme\n\n  glob(?:ex|al-x)  \n';
@@ -285,4 +285,12 @@ test('pack: what npm pack packs, its package.json with the version as it stands,
   const { out, code } = run(['pack', dir, '--repo', 'acme/demo'], { env });
   assert.equal(code, 1);
   assert.deepEqual(out, ['pack:index.js:1:#K', 'pack:package.json:4:#1', 'check-names pack: 2 findings in 2 files.']);
+});
+
+test("GitHub's merge subject: the repository's own owner is blanked, the branch still read, another owner kept", () => {
+  const msg = 'Merge pull request #7 from acme/fix/eol\n\nbody line';
+  assert.deepEqual(commitLines(msg, 'acme/tracker'), ['Merge pull request #7 from     /fix/eol', '', 'body line']);
+  assert.deepEqual(commitLines(msg, 'other/tracker')[0], 'Merge pull request #7 from acme/fix/eol');
+  assert.deepEqual(commitLines(msg)[0], 'Merge pull request #7 from acme/fix/eol');
+  assert.equal(commitLines('Merged acme/x\nMerge pull request #7 from acme/y', 'acme/tracker')[1], 'Merge pull request #7 from acme/y');
 });

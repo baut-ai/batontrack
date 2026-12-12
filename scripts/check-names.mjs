@@ -24,7 +24,7 @@
 //
 // Usage:
 //   node check-names.mjs tree <dir> [--patterns <file>] [--repo <owner/name>]
-//   node check-names.mjs commits <range> [--patterns <file>]
+//   node check-names.mjs commits <range> [--patterns <file>] [--repo <owner/name>]
 //   node check-names.mjs pr <event.json> [--patterns <file>]
 //   node check-names.mjs pack <dir> [--patterns <file>] [--repo <owner/name>]
 //
@@ -38,7 +38,9 @@
 // string values of repository, bugs and homepage (or their url) that are a
 // URL form of the repository named by --repo are blanked before matching;
 // without --repo nothing is. commits reads `git log <range>` in the working
-// directory. pr reads a GitHub pull_request event's title and body. pack runs
+// directory; with --repo, the owner in the subject GitHub writes for a merge
+// (`Merge pull request #<n> from <owner>/<branch>`) is blanked when it is
+// the repository's own, the branch still read. pr reads a GitHub pull_request event's title and body. pack runs
 // `npm pack --ignore-scripts` in <dir> (no script of the tree runs; its
 // package.json as it stands, the version included),
 // unpacks the tarball in a temporary directory and reads it as tree does,
@@ -215,11 +217,21 @@ export function commitsOf(range, cwd) {
   });
 }
 
-function checkCommits(range, { patterns, cwd }) {
+/** A commit's lines, the repository's own owner blanked from GitHub's merge subject. */
+export function commitLines(message, repo) {
+  const lines = linesOf(message);
+  const owner = repo ? repo.split('/')[0] : null;
+  const merge = /^(Merge pull request #\d+ from )([^/\s]+)\/(\S+)$/.exec(lines[0] ?? '');
+  if (owner && merge && merge[2] === owner) lines[0] = `${merge[1]}${' '.repeat(owner.length)}/${merge[3]}`;
+  return lines;
+}
+
+function checkCommits(range, { patterns, cwd, repo }) {
+  if (repo && !REPO.test(repo)) throw new Refusal('--repo needs the form owner/name');
   const commits = commitsOf(range, cwd);
   const lines = commits.flatMap((c) => {
     const where = `commit ${c.sha.slice(0, 7)}`;
-    const found = linesOf(c.message).flatMap((line, i) => [
+    const found = commitLines(c.message, repo).flatMap((line, i) => [
       ...hits(line, patterns).map((n) => `${where}:${i + 1}:#${n}`),
       ...(KEY.test(line) ? [`${where}:${i + 1}:#K`] : []),
     ]);

@@ -61,7 +61,7 @@ jobs:
           status=0
           node scripts/check-names.mjs tree . --repo "$REPO" || status=1
           node scripts/check-names.mjs pack . --repo "$REPO" || status=1
-          node scripts/check-names.mjs commits HEAD || status=1
+          node scripts/check-names.mjs commits HEAD --repo "$REPO" || status=1
           exit $status
       - name: The pull request's title and body
         if: ${{ github.event_name == 'pull_request' }}
