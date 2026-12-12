@@ -46,7 +46,7 @@ jobs:
           status=0
           node scripts/check-names.mjs tree "$RUNNER_TEMP/pr" --repo "$REPO" || status=1
           node scripts/check-names.mjs pack "$RUNNER_TEMP/pr" --repo "$REPO" || status=1
-          node scripts/check-names.mjs commits "${{ steps.head.outputs.sha }}" || status=1
+          node scripts/check-names.mjs commits "${{ steps.head.outputs.sha }}" --repo "$REPO" || status=1
           node scripts/check-names.mjs pr "$RUNNER_TEMP/event.json" || status=1
           exit $status
       - name: Set the status on the head
