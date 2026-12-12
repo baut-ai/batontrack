@@ -1,0 +1,50 @@
+# The deploy: the engine's migrations the database needs, then the Worker.
+# On every push to main, and by hand (Actions, Deploy, Run workflow), which
+# is also how a migration that does more than add schema is applied: name it
+# in non_additive after reading it. tracker-bump.yml starts it after merging
+# an update, since a merge by the workflow's token starts no push run.
+# Secrets: CLOUDFLARE_API_TOKEN (Workers Scripts and D1, Edit) and
+# CLOUDFLARE_ACCOUNT_ID.
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      non_additive:
+        description: A migration that does more than add schema, read and accepted (its file name)
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      NON_ADDITIVE: ${{ inputs.non_additive }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm test
+      - name: The engine's migrations
+        run: |
+          if [ -n "$NON_ADDITIVE" ]; then
+            npx batontrack migrate --remote --non-additive "$NON_ADDITIVE"
+          else
+            npx batontrack migrate --remote
+          fi
+      - name: The Worker
+        run: npx wrangler deploy

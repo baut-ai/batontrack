@@ -1,0 +1,40 @@
+# An update of @batontrack/core that Dependabot opens merges itself when CI
+# passes on it: a patch or a minor, the pull request Dependabot's alone and
+# changing only package.json and package-lock.json, merged at the head CI
+# judged, then deployed. A major gets the label `tracker-major` and a
+# comment, and waits for a person: it may carry a migration that does more
+# than add schema (README.md, "Updates").
+name: Tracker bump
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+
+jobs:
+  bump:
+    name: Merge a passing update
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.actor.login == 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Judge and merge
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+        run: node scripts/tracker-bump.mjs

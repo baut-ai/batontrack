@@ -1,0 +1,22 @@
+{
+  "name": "{{name}}",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test src/*.spec.mjs scripts/*.spec.mjs",
+    "dev": "wrangler dev",
+    "migrate:local": "batontrack migrate --local",
+    "migrate:remote": "batontrack migrate --remote",
+    "deploy": "batontrack migrate --remote && wrangler deploy"
+  },
+  "dependencies": {
+    "@batontrack/core": "^1.0.2",
+    "@cloudflare/workers-oauth-provider": "1.2.3"
+  },
+  "devDependencies": {
+    "wrangler": "^4.40.0"
+  },
+  "engines": {
+    "node": ">=22.16"
+  }
+}

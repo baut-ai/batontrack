@@ -1,0 +1,26 @@
+# The tests and the signatures of what npm installed, on every pull request
+# and on main. A Dependabot update of @batontrack/core merges on this run's
+# success (tracker-bump.yml).
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm test
+      - name: The registry's signatures and provenance of the installed packages
+        run: npm audit signatures

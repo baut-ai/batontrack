@@ -1,0 +1,13 @@
+# Updates of the engine only: Dependabot opens one pull request at a time
+# when @batontrack/core releases, and tracker-bump.yml merges a patch or a
+# minor once CI passes on it.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: daily
+    allow:
+      - dependency-name: "@batontrack/*"
+    versioning-strategy: increase
+    open-pull-requests-limit: 1

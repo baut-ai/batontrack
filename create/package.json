@@ -1,0 +1,35 @@
+{
+  "name": "@batontrack/create",
+  "version": "0.0.0",
+  "description": "Starts a team's batontrack project: a Cloudflare Worker over D1 on @batontrack/core, with its CI, deploy and update workflows.",
+  "license": "MIT",
+  "type": "module",
+  "keywords": [
+    "task-tracker",
+    "mcp",
+    "cloudflare-workers",
+    "create"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/baut-ai/batontrack.git",
+    "directory": "create"
+  },
+  "bugs": {
+    "url": "https://github.com/baut-ai/batontrack/issues"
+  },
+  "homepage": "https://github.com/baut-ai/batontrack#readme",
+  "bin": {
+    "create-batontrack": "bin/create.mjs"
+  },
+  "files": [
+    "bin/create.mjs",
+    "template/"
+  ],
+  "engines": {
+    "node": ">=22.16"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}
