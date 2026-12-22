@@ -279,11 +279,17 @@ const ISSUE =
   ".task .title{font-size:var(--fs-19)}.cmt,.reply{gap:var(--sp-8)}.bubble::before{display:none}" +
   ".bubble header,.bubble>.prose,.bubble footer{padding-left:var(--sp-12);padding-right:var(--sp-12)}}";
 
+// The account pages: one narrow column, centred; the account itself wider.
+const ACCOUNT =
+  "main.account{max-width:var(--sp-320);margin:0 auto;padding:var(--sp-48) var(--sp-16);display:grid;gap:var(--sp-14)}main.account.wide{max-width:var(--sp-600)}" +
+  "main.account h1{font-size:var(--fs-21)}main.account form.edit{margin:0}main.account form{margin:0}" +
+  "main.account .side{display:grid;gap:var(--sp-10)}main.account .account-ends{justify-content:flex-end}";
+
 // The Dependencies page draws the panel's canvas (dependency-canvas.js): its
 // rules, with the panel's token names mapped onto this sheet's.
 const REDUCED_MOTION = "@media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}";
 
 /** The whole stylesheet; `extra` holds the host's own rules, placed before the reduced-motion rule. */
 export function trackerStyle(extra = "") {
-  return tokensCss + BASE + CHROME + MARKS + CONTROLS + LISTS + BOARD + ISSUE + extra + REDUCED_MOTION;
+  return tokensCss + BASE + CHROME + MARKS + CONTROLS + LISTS + BOARD + ISSUE + ACCOUNT + extra + REDUCED_MOTION;
 }

@@ -8,7 +8,7 @@
  * in: the WorkerEntrypoint class, and the OAuth provider class
  * (@cloudflare/workers-oauth-provider, which imports the runtime itself).
  *
- *   createWorker({ policy, identity, basePath, OAuthProvider, tracker, health, clientIdMetadataDocument, scopes, protocolVersions, pages })
+ *   createWorker({ policy, identity, basePath, OAuthProvider, tracker, health, clientIdMetadataDocument, scopes, protocolVersions, pages, accounts })
  *     policy     what definePolicy returned, or a function returning it,
  *                called once on the first request: a policy it refuses
  *                (another POLICY_API major, a later minor) leaves the Worker
@@ -40,6 +40,14 @@
  *                the `/ui` entry's handleUi and the host's ui (X6), or a
  *                function of env answering it; writes act as that person,
  *                and a viewer gets the pages without their forms
+ *     accounts   true or { mail, leaked }: the tracker's own sign-in, with an
+ *                address and a password, for the participants of env.DB, and
+ *                its pages under basePath (/login, /account, ...); needs
+ *                pages. Access, while ACCESS_TEAM_DOMAIN is set, signs in
+ *                beside it. mail: (env) => a function that sends { kind, to,
+ *                name, url, minutes }, or null; without it nobody resets a
+ *                password by mail. leaked: (password) => how often a public
+ *                leak holds it; Have I Been Pwned's list by default
  *   -> { fetch(request, env, ctx), depsOf(env), handlers: { api, default } }
  *
  * The deployment sets PUBLIC_ORIGIN, the origin the tracker is reached at:
@@ -53,6 +61,7 @@ import { authorizeHandler, grantHandler, handleFetch, json, pathsOf, wallClock }
 import { LoginError } from './auth/access.js';
 import { PROTOCOL_VERSIONS } from './routes/mcp.js';
 import { participantsIdentity } from './auth/participants.js';
+import { accountRoutes } from './auth/account-routes.js';
 
 const isFn = (v) => typeof v === 'function';
 
@@ -89,7 +98,7 @@ const participantsOfEnv = (env) => participantsIdentity(env.DB);
  * identity answers, gets the tracker's pages; a LoginError is its status and
  * text. Writes act as that person; `owner` on the viewer means "writes".
  */
-function pagesHandler({ handleUi, ui }, basePath) {
+function pagesHandler({ handleUi, ui }, basePath, account) {
   if (!isFn(handleUi)) throw new TypeError("pages.handleUi is the /ui entry's handleUi.");
   return async (request, env, { deps, verify }) => {
     let person;
@@ -101,14 +110,14 @@ function pagesHandler({ handleUi, ui }, basePath) {
     }
     if (!person) return new Response('not a participant', { status: 403 });
     const host = isFn(ui) ? ui(env) : (ui ?? {});
-    const viewer = { actor: person.id, level: person.level, owner: person.level !== 'viewer' };
+    const viewer = { actor: person.id, level: person.level, owner: person.level !== 'viewer', ...(account ? { email: person.name, account } : {}) };
     const client = ownerMethods(person.id)(deps.tracker);
     return handleUi(request, { client, viewer, ui: { ...host, chrome: { ...(host.chrome ?? {}), base: basePath } } });
   };
 }
 
 export function createWorker({
-  policy, identity = participantsOfEnv, basePath = '', OAuthProvider, tracker, health, clientIdMetadataDocument = false, scopes = false, protocolVersions, pages,
+  policy, identity = participantsOfEnv, basePath = '', OAuthProvider, tracker, health, clientIdMetadataDocument = false, scopes = false, protocolVersions, pages, accounts = false,
 } = {}) {
   if (!isFn(identity)) throw new TypeError('identity is a function of env answering bearer, access, actor and actors.');
   if (!isFn(OAuthProvider)) throw new TypeError('OAuthProvider is the provider class the instance imports.');
@@ -118,6 +127,7 @@ export function createWorker({
   if (protocolVersions !== null && (!Array.isArray(protocolVersions) || !protocolVersions.length || protocolVersions.some((v) => !PROTOCOL_VERSIONS.includes(v)))) {
     throw new TypeError(`protocolVersions lists revisions this server speaks: ${PROTOCOL_VERSIONS.join(', ')}.`);
   }
+  if (accounts && !pages) throw new TypeError('accounts signs people in to the pages: give pages too.');
   const paths = pathsOf(basePath);
   const policyOf = lazyPolicy(policy);
   const build = isFn(tracker) ? tracker : (env, deps) => createTracker({ db: env.DB, ...deps });
@@ -130,7 +140,13 @@ export function createWorker({
     return { tracker: build(env, { policy: p, identity: who, now }), now, identity: who, ...(protocolVersions ? { protocolVersions: [...protocolVersions] } : {}) };
   };
 
-  const handlers = { api: grantHandler(depsOf), default: authorizeHandler(paths, depsOf, pages ? { pages: pagesHandler(pages, basePath) } : {}) };
+  const handlers = {
+    api: grantHandler(depsOf),
+    default: authorizeHandler(paths, depsOf, {
+      ...(pages ? { pages: pagesHandler(pages, basePath, accounts ? `${basePath}/account` : null) } : {}),
+      ...(accounts ? { accounts: accountRoutes({ base: basePath }, accounts === true ? {} : accounts) } : {}),
+    }),
+  };
   const providers = new Map();
   const providerFor = (origin, p) => {
     if (!providers.has(origin)) {

@@ -84,3 +84,16 @@ A team's Worker turns these on in `createWorker` (the `/worker` entry):
 | `clientIdMetadataDocument: true` | Clients may name a Client ID Metadata Document instead of registering. The Worker needs the compatibility flag `global_fetch_strictly_public` |
 | `protocolVersions` | `initialize` answers the revision the client asks for when it is listed, else the first. On by default when the Worker takes the default identity (no `identity` given), with all of `['2025-11-25', '2025-06-18', '2025-03-26']`; `null` turns it off |
 | `pages: { handleUi, ui }` | The tracker's pages under `<base>`, for a participant Access signs in |
+| `accounts: true` or `{ mail, leaked }` | The tracker's own sign-in, below. Needs `pages` |
+
+## Signing in with an address and a password
+
+With `accounts` the tracker signs its people in itself, on `<base>/login`: a participant of the tables with an address and a password. `<base>/account` changes the password and ends sessions, and `<base>/reset/<secret>` sets a password from a mailed link.
+
+- **Access beside it.** While `ACCESS_TEAM_DOMAIN` is set, a person Access signs in still gets the pages, and may set their first password on `<base>/account`. Unset it once everyone has one.
+- **Mail.** `mail: (env) => async ({ kind, to, name, url, minutes }) => ...` sends the links. Without it there is no reset page, and the login page says to ask an owner.
+- **Passwords** have at least 10 characters and are checked against Have I Been Pwned's list; only five digits of a hash are sent there. `leaked: async (password) => 0` turns the check off.
+- **Limits.** Five failures in 15 minutes for an address and 30 for a network address; three reset links an hour for an address.
+- **Sessions** last 30 days from their last use. A new password ends all the others, and a disabled participant's stop at once.
+
+The MCP authorize page still signs people in through Access.

@@ -28,6 +28,12 @@ function back(h) {
   return b ? '<a class="back" href="' + escapeHtml(b.href) + '">' + escapeHtml(b.text) + "</a>" : "";
 }
 
+// The viewer, a link to their account when the tracker keeps the accounts.
+function whoAmI(viewer) {
+  const text = escapeHtml(viewer.email || "") + " &middot; " + escapeHtml(viewer.level || "");
+  return viewer.account ? '<a href="' + escapeHtml(viewer.account) + '">' + text + "</a>" : text;
+}
+
 // New is the owner's, and an action rather than a view: a button at the right
 // of the bar, just before the search.
 function renderTop(h, current, query) {
@@ -40,7 +46,7 @@ function renderTop(h, current, query) {
     '<input type="search" id="tracker-search" name="q" aria-label="' + escapeHtml(h.text.searchLabel) + '" placeholder="' + escapeHtml(h.text.searchPlaceholder) +
     '" value="' + escapeHtml(query || "") + '">' +
     "</form></div>" +
-    '<span class="who-am-i">' + escapeHtml(h.viewer.email || "") + " &middot; " + escapeHtml(h.viewer.level || "") + "</span></header>"
+    '<span class="who-am-i">' + whoAmI(h.viewer) + "</span></header>"
   );
 }
 

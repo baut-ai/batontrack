@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { FakeD1 } from '../testing.js';
-import { LIMITS, holdsPassword, setPassword, signIn } from './accounts.js';
+import { LIMITS, checkPassword, setPassword, signIn } from './accounts.js';
 import { ITERATIONS, hashPassword, leakCount, needsRehash, passwordProblem, verifyPassword } from './passwords.js';
 import {
   PENDING_MINUTES, SESSION_COOKIE, SESSION_DAYS, clearedCookie, endSession, minutesFrom, newToken, readSession, sessionCookie, sessionToken,
@@ -152,9 +152,12 @@ test('a new password ends every other session and spends the mailed links', asyn
   assert.ok(await readSession(db, mine, at(2)));
   assert.equal(await readSession(db, other, at(2)), null);
   assert.deepEqual(db.rows('SELECT used_at FROM auth_tokens').map((r) => r.used_at), [at(1)]);
-  assert.equal(await holdsPassword(db, 'ada', PASSWORD), false);
-  assert.equal(await holdsPassword(db, 'ada', 'another long one'), true);
-  assert.equal(await holdsPassword(db, 'cy', PASSWORD), false);
+  const check = (participant, password, now = NOW) => checkPassword(db, { participant, password, now });
+  assert.equal(await check('ada', 'another long one'), 'ok');
+  assert.equal(await check('cy', PASSWORD), 'wrong', 'none set');
+  for (let i = 0; i < LIMITS.address; i += 1) assert.equal(await check('ada', PASSWORD), 'wrong');
+  assert.equal(await check('ada', 'another long one'), 'limited');
+  assert.equal(await check('ada', 'another long one', at(LIMITS.minutes)), 'ok');
 });
 
 test('a sign-in with a cheaper hash stores a new one', async () => {

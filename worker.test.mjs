@@ -55,6 +55,7 @@ const bearer = (token, init = {}) => ({ ...init, headers: { ...(init.headers ?? 
 test('the paths sit under the basePath; a basePath with a trailing slash or no leading one is refused', () => {
   assert.deepEqual({ ...pathsOf('/board') }, {
     mcp: '/board/mcp', api: '/board/api', authorize: '/board/oauth/authorize', token: '/board/oauth/token', register: '/board/oauth/register',
+    login: '/board/login',
   });
   assert.equal(pathsOf().mcp, '/mcp');
   for (const bad of ['/board/', 'board', '/a b', 7]) assert.throws(() => pathsOf(bad), TypeError, String(bad));
