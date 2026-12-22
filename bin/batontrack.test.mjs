@@ -117,7 +117,7 @@ test('level, caption, disable and enable each write the change and its event in 
   ]);
   const change = h.sent.filter((s) => !s.startsWith('SELECT'));
   assert.ok(change.slice(-4).every((s) => s.startsWith('INSERT INTO participant_events')), 'the event first, then the change, one command');
-  assert.deepEqual(change.slice(-4).map((s) => s.split(';\n').length), [2, 2, 4, 2], "a person's disable ends their sessions and links in the same command");
+  assert.deepEqual(change.slice(-4).map((s) => s.split(';\n').length), [2, 2, 5, 2], "a person's disable ends their sessions, links and tokens in the same command");
 });
 
 test('token issue prints a 40-character token once and stores its SHA-256; revoke by prefix or label holds at once; no hash is printed whole', async () => {

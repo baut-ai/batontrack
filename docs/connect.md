@@ -1,7 +1,7 @@
 ---
 status: active
 audience: public
-covers: worker.js, routes/mcp.js
+covers: worker.js, routes/mcp.js, auth/people.js, auth/tokens.js
 ---
 
 # Connecting a client to a team's tracker
@@ -9,7 +9,7 @@ covers: worker.js, routes/mcp.js
 A team's tracker serves MCP at `https://<host><base>/mcp`, where `<base>` is the `basePath` the Worker was built with (empty, or a path such as `/tracker`). Who connects decides how:
 
 - **A person** connects their own client with OAuth. The authorize page signs them in, through Access or with [the tracker's own accounts](#signing-in-with-an-address-and-a-password), and the participants table says whether they may: a participant with that address, not disabled. Each person signs in as themselves.
-- **An agent** connects with a bearer token. An owner issues it with `batontrack token issue <agent id>`, which prints it once. The token is sent as `Authorization: Bearer <token>`.
+- **An agent** connects with a bearer token. An owner issues it with `batontrack token issue <agent id>`, which prints it once. The token is sent as `Authorization: Bearer <token>`. Where the tracker lets them ([agent tokens](#signing-in-with-an-address-and-a-password)), people also make tokens for agents that act as them.
 
 A disabled participant or a revoked token stops working from the next request on. A viewer can connect and read; every write is refused with the rule `V5`.
 
@@ -84,7 +84,7 @@ A team's Worker turns these on in `createWorker` (the `/worker` entry):
 | `clientIdMetadataDocument: true` | Clients may name a Client ID Metadata Document instead of registering. The Worker needs the compatibility flag `global_fetch_strictly_public` |
 | `protocolVersions` | `initialize` answers the revision the client asks for when it is listed, else the first. On by default when the Worker takes the default identity (no `identity` given), with all of `['2025-11-25', '2025-06-18', '2025-03-26']`; `null` turns it off |
 | `pages: { handleUi, ui }` | The tracker's pages under `<base>`, for a participant Access signs in |
-| `accounts: true` or `{ mail, leaked, requireFactor }` | The tracker's own sign-in, below. Needs `pages` |
+| `accounts: true` or `{ mail, leaked, requireFactor, tokens }` | The tracker's own sign-in, below. Needs `pages` |
 
 ## Signing in with an address and a password
 
@@ -115,3 +115,12 @@ With `accounts` the tracker signs its people in itself, on `<base>/login`: a par
 - **Limits.** Five wrong codes in 15 minutes for a person. Five failures in 15 minutes for an address and 30 for a network address (an IPv6 one counts by its first 64 bits); three reset links an hour for an address.
 - **Sessions** last 30 days from their last use. A new password ends all the others, and a disabled person's end at once, with their links: `enable` brings none of them back, from the team page or the terminal.
 - **Clients.** The MCP authorize page signs a person in on `<base>/login`, then asks them to let the client in, as before. `<base>/account` lists the clients and disconnects them. A new password, a disable and a reset second factor disconnect them too, within a minute. `participant disable` in a terminal cannot reach the clients' store: they stop at once, but work again after an `enable` in a terminal; an `enable` on the team page disconnects them.
+- **Agent tokens.** With `tokens: true` (members and viewers) or a list of levels, a person makes tokens on `<base>/account`, for the current password: ten at most, for 30, 90 or 365 days, each shown once. An agent that holds one acts as that person on MCP, and on REST unless the policy's `opens` says no; it never opens the account pages. A new password, a disable and a second factor an owner resets end them all. This needs the default identity.
+
+### A sign-up of your own
+
+Only an owner adds people, so a public sign-up is the instance's: its pages, its questions, its mail that proves the address. The `/accounts` entry holds what they need:
+
+- `joinPerson(db, { id, name, email, password, now, also })` adds a person with a verified address and a password. The instance picks the `id`; `also` takes its own statements into the same batch. `{ taken: true }` when the address or the id is someone's.
+- `erasePerson(db, { id, now, also })` takes a person's data out: name, address, password, sessions, second factor, and what in the log leads to them. The row stays, disabled, because tasks and comments carry its id. Give people who may ask for this ids that say nothing about them. An owner is not erased until they stop being one.
+- `passwordProblem`, `leakCount`, `checkPassword`, `sameOrigin`, `authEvent`, `endClients` and a few more are the parts the engine's own pages use.

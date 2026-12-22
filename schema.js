@@ -9,7 +9,7 @@
 export const LEDGER = 'batontrack_migrations';
 
 /** The engine's migration files, in the order they run. */
-export const MIGRATIONS = /* @__PURE__ */ Object.freeze(['0001-baseline.sql', '0002-participants.sql', '0003-accounts.sql', '0004-projects.sql']);
+export const MIGRATIONS = /* @__PURE__ */ Object.freeze(['0001-baseline.sql', '0002-participants.sql', '0003-accounts.sql', '0004-projects.sql', '0005-token-expiry.sql']);
 
 /** The tables the engine's migrations create: a policy writes one only through the helpers, `labels` by insert too. */
 export const ENGINE_TABLES = /* @__PURE__ */ Object.freeze([

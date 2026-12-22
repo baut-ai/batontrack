@@ -15,6 +15,7 @@ import { authEvent } from './accounts.js';
 import { sha256Hex } from './participants.js';
 import { base64url, sameBytes, unbase64url } from './passwords.js';
 import { endSessions, minutesFrom, newSession } from './sessions.js';
+import { endTokens } from './tokens.js';
 
 export const STEP_SECONDS = 30;
 export const RECOVERY_CODES = 10;
@@ -201,6 +202,7 @@ export async function dropFactor(db, { participant, by = participant, keep = nul
     db.prepare('DELETE FROM mfa_totp WHERE participant = ?').bind(participant),
     db.prepare('DELETE FROM mfa_recovery_codes WHERE participant = ?').bind(participant),
     endSessions(db, participant, now, keep),
+    ...(by === participant ? [] : [endTokens(db, participant, now)]),
     authEvent(db, { at: now, kind: by === participant ? 'factor_off' : 'factor_reset', participant, actor: by }),
   ]);
   return true;

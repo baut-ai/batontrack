@@ -40,7 +40,7 @@
  *                the `/ui` entry's handleUi and the host's ui (X6), or a
  *                function of env answering it; writes act as that person,
  *                and a viewer gets the pages without their forms
- *     accounts   true or { mail, leaked, requireFactor }: the tracker's own sign-in, with an
+ *     accounts   true or { mail, leaked, requireFactor, tokens }: the tracker's own sign-in, with an
  *                address and a password, for the participants of env.DB, and
  *                its pages under basePath (/login, /account, ...); needs
  *                pages. Access, while ACCESS_TEAM_DOMAIN is set, signs in
@@ -49,7 +49,10 @@
  *                password by mail. leaked: (password) => how often a public
  *                leak holds it; Have I Been Pwned's list by default.
  *                requireFactor: true, or a list of levels, to ask for a
- *                second factor, which needs the secret ACCOUNTS_KEY
+ *                second factor, which needs the secret ACCOUNTS_KEY.
+ *                tokens: true, or a list of levels, to let a person make
+ *                tokens on their account page for agents that act as them
+ *                (true: everyone but owners); needs the default identity
  *   -> { fetch(request, env, ctx), depsOf(env), handlers: { api, default } }
  *
  * The deployment sets PUBLIC_ORIGIN, the origin the tracker is reached at:
@@ -97,6 +100,13 @@ function lazyPolicy(policy) {
 /** The default identity (X5): the participants of the env's database. */
 const participantsOfEnv = (env) => participantsIdentity(env.DB);
 
+/** The levels whose people may make tokens for their agents, from `accounts.tokens`. */
+function personalLevels(tokens = false) {
+  const levels = tokens === true ? ['member', 'viewer'] : tokens || [];
+  if (!Array.isArray(levels) || levels.some((l) => !['owner', 'member', 'viewer'].includes(l))) throw new TypeError('accounts.tokens is true or a list of levels.');
+  return levels;
+}
+
 /**
  * The pages handler: the person Access signs in, as the participant the
  * identity answers, gets the tracker's pages; a LoginError is its status and
@@ -134,6 +144,9 @@ export function createWorker({
     throw new TypeError(`protocolVersions lists revisions this server speaks: ${PROTOCOL_VERSIONS.join(', ')}.`);
   }
   if (accounts && !pages) throw new TypeError('accounts signs people in to the pages: give pages too.');
+  const personal = personalLevels(accounts?.tokens);
+  if (personal.length && identity !== participantsOfEnv) throw new TypeError('accounts.tokens needs the default identity.');
+  const identityOf = personal.length ? (env) => participantsIdentity(env.DB, { personal }) : identity;
   const paths = pathsOf(basePath);
   const policyOf = lazyPolicy(policy);
   const build = isFn(tracker) ? tracker : (env, deps) => createTracker({ db: env.DB, ...deps });
@@ -142,7 +155,7 @@ export function createWorker({
   const depsOf = (env, { now = wallClock } = {}) => {
     const { policy: p, refused } = policyOf();
     if (refused) throw new Error(`the policy is refused: ${refused}`);
-    const who = identity(env);
+    const who = identityOf(env);
     return { tracker: build(env, { policy: p, identity: who, now }), now, identity: who, ...(protocolVersions ? { protocolVersions: [...protocolVersions] } : {}) };
   };
 
@@ -150,7 +163,7 @@ export function createWorker({
     api: grantHandler(depsOf),
     default: authorizeHandler(paths, depsOf, {
       ...(pages ? { pages: pagesHandler(pages, basePath, accounts ? `${basePath}/account` : null) } : {}),
-      ...(accounts ? { accounts: accountRoutes({ base: basePath }, accounts === true ? {} : accounts) } : {}),
+      ...(accounts ? { accounts: accountRoutes({ base: basePath }, { ...(accounts === true ? {} : accounts), tokens: personal, mcp: paths.mcp }) } : {}),
     }),
   };
   const providers = new Map();

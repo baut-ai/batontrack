@@ -89,6 +89,6 @@ test("each name is its module's own binding, so a refusal is one class however i
 test('the package names its manifest and migrations as entries of their own', async () => {
   const { default: manifest } = await import('@batontrack/core/package.json', { with: { type: 'json' } });
   assert.equal(manifest.exports['.'], './index.js');
-  assert.deepEqual(Object.keys(manifest.exports), ['.', './policy', './worker', './mcp', './migrations', './migrations/*.sql', './testing', './ui', './package.json']);
+  assert.deepEqual(Object.keys(manifest.exports), ['.', './policy', './worker', './accounts', './mcp', './migrations', './migrations/*.sql', './testing', './ui', './package.json']);
   assert.ok(import.meta.resolve('@batontrack/core/migrations/0001-baseline.sql').endsWith('/migrations/0001-baseline.sql'));
 });

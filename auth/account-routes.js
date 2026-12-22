@@ -8,6 +8,7 @@
  *   GET, POST <base>/reset/<secret>    set a password from a mailed link
  *   GET       <base>/account           the person, their password, their sessions
  *   POST      <base>/account/password, <base>/account/sessions, <base>/account/clients
+ *   POST      <base>/account/tokens, <base>/account/tokens/revoke  (only with `tokens`)
  *
  * the second factor (factor-routes.js), and the team page and invitations (team-routes.js).
  *
@@ -15,13 +16,14 @@
  * the form token too (csrf.js). No page may be cached, framed or run a
  * script.
  *
- * accountRoutes(paths, { mail, leaked, requireFactor }) answers handle(request, env, ctx,
+ * accountRoutes(paths, { mail, leaked, requireFactor, tokens, mcp }) answers handle(request, env, ctx,
  * { server, identity, who, now }), a Response or null for a path that is not one of
  * these. who() answers the person signed in ({ id, credential, session, factor }) or
  * null; mail(env), when given, a function that sends a message of mail.js.
  * requireFactor is true for everyone, or a list of levels: a person of one
  * who signed in here without a second factor gets the page to set it up and
- * nothing else. Access is left to its own rules.
+ * nothing else. Access is left to its own rules. tokens lists the levels
+ * whose people may make tokens for their agents; mcp is the path those open.
  * A mailed link is under the deployment's PUBLIC_ORIGIN, never the address
  * the request names.
  */
@@ -36,6 +38,7 @@ import { LINK_MINUTES, askReset, readLink, spendLink } from './links.js';
 import { PASSWORD_MIN, leakCount, passwordProblem } from './passwords.js';
 import { clearedCookie, endSession, endSessions, sessionCookie, sessionToken } from './sessions.js';
 import { teamRoutes } from './team-routes.js';
+import { TOKENS_MAX, TOKEN_DAYS, issueToken, listTokens, revokeToken } from './tokens.js';
 
 const PROBLEMS = {
   short: `Use at least ${PASSWORD_MIN} characters.`,
@@ -46,9 +49,10 @@ const PROBLEMS = {
 };
 const NOTICES = {
   saved: { ok: true, text: 'Your password is saved. Sign in with it.' },
-  changed: { ok: true, text: 'Your password is changed, and every other session and connected client has ended.' },
+  changed: { ok: true, text: 'Your password is changed, and every other session, connected client and agent token has ended.' },
   ended: { ok: true, text: 'Every other session has ended.' },
   clients: { ok: true, text: 'Every client is disconnected. One that was at work may take a minute to stop.' },
+  revoked: { ok: true, text: 'The token is revoked: it lets nobody in from now on.' },
   out: { ok: true, text: 'You are signed out.' },
   joined: { ok: true, text: 'You are in. Sign in with your address and the password you just set.' },
 };
@@ -95,7 +99,7 @@ export function networkOf(address) {
 
 const sourceOf = (request) => networkOf(request.headers.get('CF-Connecting-IP'));
 
-export function accountRoutes({ base }, { mail, leaked = leakCount(), requireFactor = false } = {}) {
+export function accountRoutes({ base }, { mail, leaked = leakCount(), requireFactor = false, tokens = [], mcp } = {}) {
   const at = { login: `${base}/login`, logout: `${base}/logout`, forgot: `${base}/forgot`, reset: `${base}/reset/`, account: `${base}/account` };
   const mailer = (env) => (typeof mail === 'function' ? mail(env) : null);
   const requires = (level) => (Array.isArray(requireFactor) ? requireFactor.includes(level) : Boolean(requireFactor));
@@ -181,14 +185,15 @@ export function accountRoutes({ base }, { mail, leaked = leakCount(), requireFac
   })));
 
   /** The account page of the person signed in. */
-  async function account({ env, server, me, now }, { status = 200, notice = null } = {}) {
+  async function account({ env, server, me, now }, { status = 200, notice = null, issued = null } = {}) {
     const [{ results: [person] }, { results: rows }] = await env.DB.batch([
       env.DB.prepare('SELECT p.name, p.email, p.level, w.set_at, m.confirmed_at FROM participants p LEFT JOIN passwords w ON w.participant = p.id LEFT JOIN mfa_totp m ON m.participant = p.id WHERE p.id = ?').bind(me.id),
       env.DB.prepare('SELECT hash, user_agent, created_at, seen_at FROM sessions WHERE participant = ? AND pending = 0 AND revoked_at IS NULL AND expires_at > ? ORDER BY seen_at DESC, created_at DESC').bind(me.id, now),
     ]);
+    const mine = tokens.includes(person.level) ? (await listTokens(env.DB, me.id, now)).map((t) => ({ ...t, created: formatTime(t.created_at), until: formatTime(t.expires_at) })) : null;
     const clients = await clientNames(env, await listClients(env, me.id));
     const sessions = rows.map((s) => ({ agent: browserOf(s.user_agent), created: formatTime(s.created_at), seen: formatTime(s.seen_at), current: s.hash === me.session }));
-    return page(renderAccount({ server, base, person, token: await formToken(me.credential), hasPassword: Boolean(person.set_at), factor: Boolean(person.confirmed_at), sessions, clients, min: PASSWORD_MIN, notice }), status);
+    return page(renderAccount({ server, base, person, token: await formToken(me.credential), hasPassword: Boolean(person.set_at), factor: Boolean(person.confirmed_at), sessions, clients, tokens: mine && { list: mine, max: TOKENS_MAX, days: TOKEN_DAYS, url: `${env.PUBLIC_ORIGIN}${mcp}`, issued }, min: PASSWORD_MIN, notice }), status);
   }
 
   async function changePassword(call) {
@@ -206,6 +211,25 @@ export function accountRoutes({ base }, { mail, leaked = leakCount(), requireFac
     await sendLater(call, changedMail(env, person));
     return goTo(`${at.account}?notice=changed`);
   }
+
+  async function makeToken(call) {
+    const { env, me, form, now } = call;
+    const checked = await checkPassword(env.DB, { participant: me.id, password: field(form, 'current'), now });
+    if (checked === 'limited') return account(call, { status: 429, notice: TOO_MANY });
+    if (checked === 'wrong') return account(call, { status: 422, notice: bad('The current password is not that one.') });
+    const made = await issueToken(env.DB, { participant: me.id, label: field(form, 'label'), days: Number(field(form, 'days')), now });
+    if (made.problem) return account(call, { status: 422, notice: bad(made.problem) });
+    await noticeMail(call, me.id, 'token_issued');
+    return account(call, { issued: { token: made.token, until: formatTime(made.until) } });
+  }
+
+  async function dropToken({ env, me, form, now }) {
+    await revokeToken(env.DB, { participant: me.id, id: field(form, 'id'), now });
+    return goTo(`${at.account}?notice=revoked`);
+  }
+
+  /** A handler for the people `tokens` lets have one. */
+  const holder = (handler) => async (call) => (tokens.includes((await call.identity.actor(call.me.id))?.level) ? handler(call) : text(403, 'Your level makes no tokens here.'));
 
   async function logout({ request, env, now }) {
     await endSession(env.DB, sessionToken(request), now);
@@ -235,6 +259,8 @@ export function accountRoutes({ base }, { mail, leaked = leakCount(), requireFac
     if (path === `${at.account}/password`) return { POST: changePassword, person: true };
     if (path === `${at.account}/sessions`) return { POST: endOthers, person: true };
     if (path === `${at.account}/clients`) return { POST: disconnect, person: true };
+    if (tokens.length && path === `${at.account}/tokens`) return { POST: holder(makeToken), person: true };
+    if (tokens.length && path === `${at.account}/tokens/revoke`) return { POST: holder(dropToken), person: true };
     return factorOf(path) ?? teamOf(path);
   };
 
