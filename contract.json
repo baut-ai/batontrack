@@ -1246,6 +1246,24 @@
       "pathsOf",
       "rpcAnswer"
     ],
+    "./accounts": [
+      "PASSWORD_MIN",
+      "addressOf",
+      "authEvent",
+      "checkPassword",
+      "endClients",
+      "erasePerson",
+      "isAddress",
+      "joinPerson",
+      "leakCount",
+      "minutesFrom",
+      "nameProblem",
+      "networkOf",
+      "newToken",
+      "passwordProblem",
+      "sameOrigin",
+      "sha256Hex"
+    ],
     "./mcp": [
       "PROTOCOL_VERSION",
       "PROTOCOL_VERSIONS",
@@ -1441,6 +1459,7 @@
     "0001-baseline.sql",
     "0002-participants.sql",
     "0003-accounts.sql",
-    "0004-projects.sql"
+    "0004-projects.sql",
+    "0005-token-expiry.sql"
   ]
 }

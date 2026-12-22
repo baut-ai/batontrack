@@ -45,7 +45,7 @@ export const lit = (v) => (v === null || v === undefined ? 'NULL' : `'${String(v
 /** The reads a plan needs, in this order: participants, then tokens. */
 export const readState = () => [
   'SELECT id, type, level, name, caption, email, created_at, disabled_at FROM participants ORDER BY id',
-  'SELECT hash, participant, label, created_at, revoked_at FROM agent_tokens ORDER BY created_at, hash',
+  'SELECT hash, participant, label, created_at, expires_at, revoked_at FROM agent_tokens ORDER BY created_at, hash',
 ];
 
 /** A token of TOKEN_LENGTH characters from `bytes` (at least as many random bytes), no bias: bytes past 247 are skipped. */
@@ -170,8 +170,8 @@ function disable(c, state, { now, by }) {
   return { sql: [
     ...guarded(now, actor, 'disable', p.id, null, now, `disabled_at IS NULL${ownerStands(p)}`, `disabled_at = ${lit(now)}`),
     // A person's sign-ins end for good: an enable brings none of them back.
-    ...(p.type === 'human' ? [`UPDATE sessions SET revoked_at = ${lit(now)} WHERE revoked_at IS NULL AND ${ended}`, `UPDATE auth_tokens SET used_at = ${lit(now)} WHERE used_at IS NULL AND ${ended}`] : []),
-  ], print: [p.type === 'human' ? `${p.id}: disabled and signed out; MCP clients they let in stop now, and work again on enable unless disconnected there` : `${p.id}: disabled; its tokens let nobody in from the next request, and let it in again on enable unless revoked`] };
+    ...(p.type === 'human' ? [`UPDATE sessions SET revoked_at = ${lit(now)} WHERE revoked_at IS NULL AND ${ended}`, `UPDATE auth_tokens SET used_at = ${lit(now)} WHERE used_at IS NULL AND ${ended}`, `UPDATE agent_tokens SET revoked_at = ${lit(now)} WHERE revoked_at IS NULL AND ${ended}`] : []),
+  ], print: [p.type === 'human' ? `${p.id}: disabled and signed out, their agents' tokens ended; MCP clients they let in stop now, and work again on enable unless disconnected there` : `${p.id}: disabled; its tokens let nobody in from the next request, and let it in again on enable unless revoked`] };
 }
 
 function enable(c, state, { now, by }) {
@@ -189,7 +189,7 @@ function list(_c, state) {
 
 function tokenList(c, state) {
   const of = c.id ? state.tokens.filter((t) => t.participant === c.id) : state.tokens;
-  const rows = of.map((t) => [shown(t.hash), t.participant, t.label ?? '', t.created_at, t.revoked_at ? `revoked ${t.revoked_at}` : 'live']);
+  const rows = of.map((t) => [shown(t.hash), t.participant, t.label ?? '', t.created_at, t.revoked_at ? `revoked ${t.revoked_at}` : t.expires_at ? `until ${t.expires_at}` : 'live']);
   return { sql: [], print: rows.length ? table(['hash', 'participant', 'label', 'issued', 'state'], rows) : ['no tokens'] };
 }
 

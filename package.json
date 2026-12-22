@@ -65,6 +65,7 @@
     ".": "./index.js",
     "./policy": "./policy-kit.js",
     "./worker": "./worker.js",
+    "./accounts": "./auth/people.js",
     "./mcp": "./mcp.js",
     "./migrations": "./migrations.js",
     "./migrations/*.sql": "./migrations/*.sql",

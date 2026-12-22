@@ -70,22 +70,49 @@ const sessionRow = (s) =>
   "<tr><td>" + escapeHtml(s.agent) + (s.current ? ' <span class="label you">this one</span>' : "") + '</td><td class="num">' + escapeHtml(s.created) + '</td><td class="num">' + escapeHtml(s.seen) + "</td></tr>";
 
 /**
+ * A person's tokens for their agents: { list: [{ id, label, created, until }],
+ * max, days, url, issued }; `issued` { token, until } is one just made, the
+ * only time it is shown. `days` are the lives to choose from.
+ */
+function tokenSection({ base, csrf, hasPassword, tokens }) {
+  const { list, max, days, url, issued } = tokens;
+  const code = (text) => '<pre><code>' + escapeHtml(text) + "</code></pre>";
+  return '<section class="side" id="tokens"><h2 class="section-label">Agent tokens <span class="count">' + list.length + "</span></h2>" +
+    (issued
+      ? '<div class="verdict" role="status"><span>Copy the token now: it is not shown again. It works until ' + escapeHtml(issued.until) + ".</span></div>" + code(issued.token) +
+        "<p>Claude Code, in a terminal:</p>" + code('claude mcp add --transport http tracker ' + url + ' --header "Authorization: Bearer ' + issued.token + '"') +
+        "<p>Any other MCP client: the address " + escapeHtml(url) + " and the header <code>Authorization: Bearer</code> with the token.</p>"
+      : "<p>For an agent that cannot open a browser to sign in. Whoever holds the token acts as you on this tracker, so keep it out of chats and repositories.</p>") +
+    (list.length ? '<div class="table-wrap"><table class="list"><thead><tr><th>Name</th><th>Since</th><th>Until</th><th></th></tr></thead><tbody>' + list.map((t) =>
+      "<tr><td>" + escapeHtml(t.label) + '</td><td class="num">' + escapeHtml(t.created) + '</td><td class="num">' + escapeHtml(t.until) + '</td><td><form method="post" action="' + escapeHtml(base + "/account/tokens/revoke") + '">' + csrf + hidden("id", t.id) +
+      '<button class="btn danger" type="submit" aria-label="' + escapeHtml("Revoke " + t.label) + '">Revoke</button></form></td></tr>').join("") + "</tbody></table></div>" : "") +
+    (!hasPassword ? '<p class="empty">Set a password first: making a token asks for it.</p>'
+      : list.length >= max ? '<p class="empty">That is as many as one person has. Revoke one to make another.</p>'
+        : form(base + "/account/tokens", csrf + field("Name", "label", 'required maxlength="80" placeholder="Laptop, Claude Code"') +
+          '<label class="field">Works for<select name="days">' + days.map((d) => '<option value="' + d + '"' + (d === 90 ? " selected" : "") + ">" + d + " days</option>").join("") + "</select></label>" +
+          field("Current password", "current", 'type="password" autocomplete="current-password" required') + '<div class="btnrow">' + button("Make a token") + "</div>")) + "</section>";
+}
+
+/**
  * The account. person { name, email, level }; `hasPassword` false offers to
  * set the first one; `sessions` [{ agent, created, seen, current }];
- * `clients` [{ name, since }], let in over OAuth.
+ * `clients` [{ name, since }], let in over OAuth; `tokens` is tokenSection's,
+ * or null where a person makes none.
  */
-export function renderAccount({ server, base, person, token, hasPassword, factor, sessions, clients, min, notice }) {
+export function renderAccount({ server, base, person, token, hasPassword, factor, sessions, clients, tokens = null, min, notice }) {
   const csrf = hidden("token", token);
+  const agents = tokens ? tokenSection({ base, csrf, hasPassword, tokens }) : "";
   const others = sessions.filter((s) => !s.current).length;
   return renderAccountShell({
     server, title: "Your account", notice, wide: true,
     body:
       '<p><a href="' + escapeHtml(base || "/") + '">Back to the tracker</a></p>' +
+      (tokens?.issued ? agents : "") +
       '<section class="side"><dl class="fields"><dt>Name</dt><dd>' + escapeHtml(person.name) + "</dd><dt>Email</dt><dd>" + escapeHtml(person.email) + "</dd><dt>Level</dt><dd>" + escapeHtml(person.level) + "</dd></dl></section>" +
       '<section class="side"><h2 class="section-label">Password</h2>' +
       form(base + "/account/password", csrf + '<input type="hidden" autocomplete="username" value="' + escapeHtml(person.email) + '">' +
         (hasPassword ? field("Current password", "current", 'type="password" autocomplete="current-password" required') : "<p>You have no password here yet.</p>") +
-        field("New password", "password", newPassword(min), "At least " + min + " characters. Saving it signs you out everywhere else and disconnects your clients.") +
+        field("New password", "password", newPassword(min), "At least " + min + " characters. Saving it signs you out everywhere else and disconnects your clients" + (tokens ? " and agents." : ".")) +
         field("The same again", "again", newPassword(min)) + '<div class="btnrow">' + button(hasPassword ? "Change the password" : "Set the password") + "</div>") + "</section>" +
       '<section class="side"><h2 class="section-label">Two-factor sign-in</h2><p>' + (factor ? "On. " : "Off. ") + '<a href="' + escapeHtml(base + "/account/factor") + '">' + (factor ? "Recovery codes and more" : "Set it up") + "</a></p></section>" +
       '<section class="side"><h2 class="section-label">Signed in <span class="count">' + sessions.length + "</span></h2>" +
@@ -94,6 +121,7 @@ export function renderAccount({ server, base, person, token, hasPassword, factor
       '<form method="post" action="' + escapeHtml(base + "/logout") + '">' + csrf + button("Sign out", "") + "</form></div></section>" +
       '<section class="side"><h2 class="section-label">Connected clients <span class="count">' + clients.length + "</span></h2>" +
       (clients.length ? '<div class="table-wrap"><table class="list"><thead><tr><th>Client</th><th>Since</th></tr></thead><tbody>' + clients.map((c) => "<tr><td>" + escapeHtml(c.name) + '</td><td class="num">' + escapeHtml(c.since) + "</td></tr>").join("") + "</tbody></table></div>" +
-        '<div class="btnrow account-ends"><form method="post" action="' + escapeHtml(base + "/account/clients") + '">' + csrf + button("Disconnect them all", "danger") + "</form></div>" : '<p class="empty">No MCP client acts as you.</p>') + "</section>",
+        '<div class="btnrow account-ends"><form method="post" action="' + escapeHtml(base + "/account/clients") + '">' + csrf + button("Disconnect them all", "danger") + "</form></div>" : '<p class="empty">No MCP client acts as you.</p>') + "</section>" +
+      (tokens?.issued ? "" : agents),
   });
 }

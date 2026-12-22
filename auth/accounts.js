@@ -15,6 +15,7 @@
 import { sha256Hex } from './participants.js';
 import { hashPassword, needsRehash, verifyPassword } from './passwords.js';
 import { endSessions, minutesFrom, newSession } from './sessions.js';
+import { endTokens } from './tokens.js';
 
 export const LIMITS = Object.freeze({ address: 5, source: 30, minutes: 15 });
 
@@ -94,7 +95,8 @@ export async function checkPassword(db, { participant, password, now }) {
 
 /**
  * The statements that set a person's password: every session ends but `keep`
- * (the hash of the one that asked), and mailed links still open are spent.
+ * (the hash of the one that asked), their agents' tokens end, and mailed
+ * links still open are spent.
  * `actor` is who set it, `kind` how the log names it.
  */
 export async function passwordStatements(db, { participant, password, actor = participant, kind = 'password_set', keep = null, now }) {
@@ -102,6 +104,7 @@ export async function passwordStatements(db, { participant, password, actor = pa
     db.prepare('INSERT INTO passwords (participant, hash, set_at) VALUES (?1, ?2, ?3) ON CONFLICT (participant) DO UPDATE SET hash = ?2, set_at = ?3')
       .bind(participant, await hashPassword(password), now),
     endSessions(db, participant, now, keep),
+    endTokens(db, participant, now),
     db.prepare("UPDATE auth_tokens SET used_at = ? WHERE participant = ? AND used_at IS NULL AND purpose IN ('set_password', 'reset_password')").bind(now, participant),
     authEvent(db, { at: now, kind, participant, actor }),
   ];
