@@ -32,6 +32,7 @@ import * as reads from './ops/reads.js';
 import * as taskWrites from './ops/task-writes.js';
 import * as contentWrites from './ops/content-writes.js';
 import { roadmap } from './ops/roadmap.js';
+import * as projects from './ops/projects.js';
 
 const NONE = /* @__PURE__ */ Object.freeze({});
 
@@ -102,6 +103,7 @@ export function createTracker({ db, now = () => isoOf(Date.now()), policy, ident
     query: bind(reads.query),
     archiveGet: bind(reads.archiveGet),
     roadmap: bind(roadmap),
+    projects: bind(projects.projects),
     board: bind(reads.board),
     epics: bind(reads.epics),
     done: bind(reads.done),
@@ -126,5 +128,9 @@ export function createTracker({ db, now = () => isoOf(Date.now()), policy, ident
     checklistRemove: bind(contentWrites.checklistRemove),
     linkSet: bind(contentWrites.linkSet),
     linkRemove: bind(contentWrites.linkRemove),
+    orgCreate: bind(projects.orgCreate),
+    orgUpdate: bind(projects.orgUpdate),
+    projectCreate: bind(projects.projectCreate),
+    projectUpdate: bind(projects.projectUpdate),
   };
 }

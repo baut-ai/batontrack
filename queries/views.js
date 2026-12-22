@@ -9,7 +9,7 @@ const STATUS_ORDER = "CASE i.status WHEN 'Selected' THEN 0 WHEN 'In Progress' TH
 const PRIORITY_ORDER = "CASE i.priority WHEN 'Highest' THEN 0 WHEN 'High' THEN 1 WHEN 'Medium' THEN 2 WHEN 'Low' THEN 3 ELSE 4 END";
 
 /** A view row: the issue's Row columns, counts included. */
-export const ROW_SELECT = `SELECT i.id, i.key, i.kind, i.legacy_key, i.summary, i.status, i.resolution, i.priority, p.key AS epic,
+export const ROW_SELECT = `SELECT i.id, i.key, i.kind, i.legacy_key, i.summary, i.status, i.resolution, i.priority, p.key AS epic, COALESCE(i.project, p.project) AS project,
   i.assignee, i.reviewer, i.created_by, i.start_at, i.flagged_at, i.flagged_by, i.updated_at, i.resolved_at,
   (SELECT json_group_array(label) FROM (SELECT label FROM issue_labels WHERE issue_id = i.id ORDER BY label)) AS labels_json,
   (SELECT count(*) FROM links l JOIN issues b ON b.id = l.blocker_id WHERE l.blocked_id = i.id AND b.status <> 'Done') AS blocked_by_open,
@@ -59,15 +59,17 @@ export const VIEWS = {
 };
 
 /**
- * One page of a view, `view` one of VIEWS or a policy's: { total, rows }. The
- * view's where may name the computed columns, so the read wraps ROW_SELECT once.
+ * One page of a view, `view` one of VIEWS or a policy's: { total, rows }, of
+ * one project's issues when `project` names it. The view's where may name the
+ * computed columns, so the read wraps ROW_SELECT once.
  */
-export async function readView(db, view, params, { today, limit, offset }) {
+export async function readView(db, view, params, { today, limit, offset, project = null }) {
   const v = view(params, today);
   const inner = `SELECT * FROM (${ROW_SELECT.replace('SELECT i.id,', 'SELECT i.num, i.id,')}) AS i`;
-  const where = v.where.replace(/\bp\.key\b/g, 'i.epic');
+  const own = v.where.replace(/\bp\.key\b/g, 'i.epic');
+  const where = project ? `(${own}) AND i.project = ?` : own;
   const order = v.order;
-  const binds = v.binds;
+  const binds = project ? [...v.binds, project] : v.binds;
   const total = await db.prepare(`SELECT count(*) AS n FROM (${inner}) AS i WHERE ${where}`).bind(...binds).first('n');
   const rows = (await db.prepare(`SELECT * FROM (${inner}) AS i WHERE ${where} ORDER BY ${order} LIMIT ${Number(limit)} OFFSET ${Number(offset)}`)
     .bind(...binds).all()).results;

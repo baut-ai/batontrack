@@ -72,7 +72,18 @@ export const fetchOpenEpics = (tracker) => fetchWholeView(tracker, { view: "epic
 export const fetchBoard = (tracker) => call(tracker, "board");
 
 /** The roadmap: { epics, completed }. */
-export const fetchRoadmap = (tracker) => call(tracker, "roadmap");
+export const fetchRoadmap = (tracker, args = {}) => call(tracker, "roadmap", args);
+
+/**
+ * The projects, as [{ id, name, org, status }] by organization, `org` its
+ * name: what the switcher and the create form offer. Empty when the tracker
+ * has none, and when they cannot be read: the pages then draw no switcher.
+ */
+export async function fetchProjects(tracker) {
+  const read = await call(tracker, "projects");
+  if (!read.ok) return [];
+  return ((read.data && read.data.organizations) || []).flatMap((o) => o.projects.map((p) => ({ id: p.id, name: p.name, org: o.name, status: p.status })));
+}
 
 /** What each key resolves to: { "<input>": { key, status, archived } | null }. */
 export const resolveKeys = (tracker, keys) => call(tracker, "resolve", keys);

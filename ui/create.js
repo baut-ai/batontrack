@@ -50,18 +50,21 @@ function kindPicks(kind) {
 
 /**
  * The form. values: what was posted, or createDefaults with ?epic=; epics:
- * the open epics, [{ key, summary }]. The task-only fields are ignored for an
+ * the open epics, [{ key, summary, project }]; projects: fetchProjects', of
+ * which an epic may take one; none, no such field. The task-only fields are ignored for an
  * epic, whose labels go among the other labels.
  */
-export function renderCreateForm(h, values, epics) {
+export function renderCreateForm(h, values, epics, projects = []) {
   const v = { ...createDefaults(h), ...values };
-  const epicOptions = epics.map((e) => [e.key, e.key + " · " + e.summary]);
+  const epicOptions = epics.map((e) => [e.key, e.key + " · " + e.summary + (e.project ? " (" + e.project + ")" : "")]);
+  const projectOptions = projects.filter((p) => p.status !== "closed").map((p) => [p.id, p.org + " · " + p.name]);
   return (
     '<form class="edit" method="post" action="' + escapeHtml(h.href("/new")) + '">' +
     kindPicks(v.kind) +
     input("summary", "Summary", v.summary, " required maxlength=\"255\"") +
     '<div class="grid2">' +
     select("epic", "Epic (task)", epicOptions, v.epic, { blank: true }) +
+    (projectOptions.length ? select("project", "Project (epic)", projectOptions, v.project, { blank: true }) : "") +
     select("assignee", "Assignee (task)", h.actors(), v.assignee) +
     select("reviewer", "Reviewer (task)", h.actors(), v.reviewer) +
     select("priority", "Priority", PRIORITIES, v.priority) +
@@ -79,10 +82,10 @@ export function renderCreateForm(h, values, epics) {
   );
 }
 
-export function renderCreatePage(h, props, { values, epics, epicsError }) {
+export function renderCreatePage(h, props, { values, epics, epicsError, projects = [] }) {
   const body =
     '<div class="head"><h1 class="title">New issue</h1></div>' +
     (epicsError ? '<p class="empty">Epics unavailable: ' + escapeHtml(epicsError) + "</p>" : "") +
-    renderCreateForm(h, values, epics || []);
+    renderCreateForm(h, values, epics || [], projects);
   return renderTrackerPage(h, { ...props, title: "New", current: "new", body });
 }

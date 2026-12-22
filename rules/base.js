@@ -35,6 +35,7 @@ export const OPERATIONS = /* @__PURE__ */ Object.freeze([
   'task.create', 'task.update', 'task.reviewer', 'task.transition', 'issue.description', 'comment.add', 'comment.ack',
   'checklist.set', 'checklist.add', 'checklist.edit', 'checklist.remove', 'link.set', 'link.remove',
   'epic.create', 'epic.update', 'epic.rollover',
+  'org.create', 'org.update', 'project.create', 'project.update',
 ]);
 
 /** The rules of steps 3 and 4, in the order they run. */

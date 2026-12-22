@@ -3,6 +3,7 @@
 // folded below. Read only, for every level. Drawn from the board's parts: the
 // list table, the status badges, the epic chip, avatars and key links.
 import { escapeHtml } from "./escape.js";
+import { projectMenu } from "./board.js";
 import { renderTrackerPage } from "./page.js";
 import { epicChip, keyLink, statusBadge, who } from "./parts.js";
 
@@ -58,8 +59,9 @@ function entry(h, e) {
   );
 }
 
-/** The page. data: { roadmap: { epics, completed } } or { error }. */
-export function renderRoadmapPage(h, props, { roadmap = null, error = null }) {
+/** The page. data: { roadmap: { epics, completed } } or { error }; projects, fetchProjects', and the one picked. */
+export function renderRoadmapPage(h, props, { roadmap = null, error = null, projects = [], project = null }) {
+  const menu = projectMenu(projects, project, (id) => h.href("/roadmap") + (id ? "?project=" + encodeURIComponent(id) : ""));
   let body;
   if (error) body = '<p class="empty">Roadmap unavailable: ' + escapeHtml(error) + "</p>";
   else {
@@ -70,5 +72,5 @@ export function renderRoadmapPage(h, props, { roadmap = null, error = null }) {
       : "";
     body = '<div class="section-label">Roadmap <span class="count">' + epics.length + "</span></div>" + open + done;
   }
-  return renderTrackerPage(h, { ...props, title: "Roadmap", current: "roadmap", body });
+  return renderTrackerPage(h, { ...props, title: "Roadmap", current: "roadmap", body: (menu ? '<div class="toolbar">' + menu + "</div>" : "") + body });
 }

@@ -10,10 +10,10 @@ import {
   planAccept, planAck, planChecklist, planComment, planCreate, planFields, planFlag, planLink, planMove, planReturn, planUnlink, readCreateValues, verdictOf,
 } from "./forms.js";
 import {
-  fetchDesk, fetchIssue, fetchLinkRows, fetchOpenEpics, fetchRoadmap, fetchSummaries, fetchView, fetchWholeView, resolveKeys, runSteps,
+  fetchDesk, fetchIssue, fetchLinkRows, fetchOpenEpics, fetchProjects, fetchRoadmap, fetchSummaries, fetchView, fetchWholeView, resolveKeys, runSteps,
 } from "./client.js";
 import { loadMarks, uiHost } from "./host.js";
-import { boardViewArgs, buildCounts, buildDesk, buildKanban, DONE_DAYS, readBoardFilters } from "./model.js";
+import { boardViewArgs, buildCounts, buildDesk, buildKanban, DONE_DAYS, readBoardFilters, readProject } from "./model.js";
 import { renderTrackerError } from "./page.js";
 import { renderShowcase } from "./showcase.js";
 import { renderDeskPage } from "./desk.js";
@@ -168,13 +168,14 @@ async function board(ctx) {
   const filters = readBoardFilters(ctx.h, ctx.url.searchParams);
   const kanban = filters.view !== "list";
   const viewArgs = boardViewArgs(kanban ? { ...filters, status: null } : filters);
-  const [rows, epics, done, { state, marksError }] = await Promise.all([
+  const [rows, epics, done, { state, marksError }, projects] = await Promise.all([
     fetchView(ctx.client, viewArgs),
     fetchOpenEpics(ctx.client),
-    kanban ? fetchView(ctx.client, { view: "done_recent", days: DONE_DAYS }) : null,
+    kanban ? fetchView(ctx.client, { view: "done_recent", days: DONE_DAYS, ...(filters.project ? { project: filters.project } : {}) }) : null,
     loadMarks(ctx.h),
+    fetchProjects(ctx.client),
   ]);
-  return rendered(ctx, props, renderBoardPage(ctx.h, props, { ...boardData(filters, rows, epics, done), state, marksError }));
+  return rendered(ctx, props, renderBoardPage(ctx.h, props, { ...boardData(filters, rows, epics, done), projects, state, marksError }));
 }
 
 // The board page's data from its three reads; a failed Done read leaves the column empty.
@@ -195,8 +196,9 @@ function boardData(filters, rows, epics, done) {
 async function roadmapPage(ctx) {
   if (!ctx.h.roadmap) return new Response("not found", { status: 404 });
   const props = baseProps(ctx);
-  const result = await fetchRoadmap(ctx.client);
-  return rendered(ctx, props, renderRoadmapPage(ctx.h, props, result.ok ? { roadmap: result.data } : { error: result.error }));
+  const project = readProject(ctx.url.searchParams);
+  const [result, projects] = await Promise.all([fetchRoadmap(ctx.client, project ? { project } : {}), fetchProjects(ctx.client)]);
+  return rendered(ctx, props, renderRoadmapPage(ctx.h, props, { projects, project, ...(result.ok ? { roadmap: result.data } : { error: result.error }) }));
 }
 
 // A key, a legacy key, or text. A key that resolves opens its page; text searches.
@@ -218,13 +220,14 @@ async function search(ctx) {
 async function createForm(ctx) {
   const props = baseProps(ctx);
   if (!ctx.h.owner) return rendered(ctx, props, renderTrackerError(ctx.h, props, "Creating is the owner's."), 403);
-  const epics = await fetchOpenEpics(ctx.client);
+  const [epics, projects] = await Promise.all([fetchOpenEpics(ctx.client), fetchProjects(ctx.client)]);
   const posted = props.rawVerdict ? pick(props.rawVerdict.values, VALUE_KEYS) : null;
   const values = posted && Object.keys(posted).length ? posted : { ...createDefaults(ctx.h), epic: String(ctx.url.searchParams.get("epic") || "") };
   return rendered(ctx, props, renderCreatePage(ctx.h, props, {
     values,
     epics: epics.ok ? epics.data.items : [],
     epicsError: epics.ok ? null : epics.error,
+    projects,
   }));
 }
 

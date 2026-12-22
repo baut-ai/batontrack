@@ -31,25 +31,40 @@ function avatarFilter(h, filters) {
 
 // A filter as a menu button: "<name> <value> ▾", its options links.
 function filterMenu(h, filters, name, title, options) {
-  const current = filters[name];
+  return linkMenu(title, filters[name], options, (value) => boardHref(h, filters, name, value));
+}
+
+// The menu itself: `current` the value picked, `href(value)` where each option leads.
+function linkMenu(title, current, options, href) {
   const shown = current ? (options.find((o) => o.value === current) || { title: current }).title : "any";
   const items = [{ value: null, title: "Any" }, ...options].map((o, i) =>
     (i === 1 ? '<div class="sep"></div>' : "") +
-    '<a href="' + escapeHtml(boardHref(h, filters, name, o.value)) + '"' + ((o.value || null) === (current || null) ? ' aria-current="true"' : "") + ">" + escapeHtml(o.title) + "</a>");
+    '<a href="' + escapeHtml(href(o.value)) + '"' + ((o.value || null) === (current || null) ? ' aria-current="true"' : "") + ">" + escapeHtml(o.title) + "</a>");
   return (
     '<details class="menu"><summary class="btn' + (current ? " on" : "") + '"><span class="k">' + escapeHtml(title) + "</span> " + escapeHtml(shown) +
     ' <span class="caret">&#9660;</span></summary><div class="menu-list">' + items.join("") + "</div></details>"
   );
 }
 
-/** The toolbar both views share. epics: [{ key, summary }]; labels: what the shown rows carry. */
-export function renderToolbar(h, filters, { epics = [], labels = [], total = 0 }) {
-  const any = ["who", "status", "epic", "label"].some((k) => filters[k]);
+/**
+ * The project switcher: every project not closed, and the one picked. ""
+ * without a project, so a tracker that has none shows no menu.
+ */
+export function projectMenu(projects, current, href) {
+  const shown = projects.filter((p) => p.status !== "closed" || p.id === current);
+  return shown.length ? linkMenu("Project", current, shown.map((p) => ({ value: p.id, title: p.org + " · " + p.name })), href) : "";
+}
+
+/** The toolbar both views share. epics: [{ key, summary, project }]; labels: what the shown rows carry; projects: fetchProjects'. */
+export function renderToolbar(h, filters, { epics = [], labels = [], total = 0, projects = [] }) {
+  const any = ["project", "who", "status", "epic", "label"].some((k) => filters[k]);
   const labelOptions = [...new Set([...labels, ...(filters.label ? [filters.label] : [])])].sort();
   return (
-    '<div class="toolbar">' + viewToggle(h, filters) + avatarFilter(h, filters) +
+    '<div class="toolbar">' + viewToggle(h, filters) +
+    // Another project's epic would leave the board empty, so a switch drops it.
+    projectMenu(projects, filters.project, (id) => boardHref(h, { ...filters, epic: null }, "project", id)) + avatarFilter(h, filters) +
     (filters.view === "list" ? filterMenu(h, filters, "status", "Status", STATUSES.filter((s) => s !== "Done").map((s) => ({ value: s, title: s }))) : "") +
-    filterMenu(h, filters, "epic", "Epic", epics.map((e) => ({ value: e.key, title: e.key + " · " + e.summary }))) +
+    filterMenu(h, filters, "epic", "Epic", epics.filter((e) => !filters.project || e.project === filters.project).map((e) => ({ value: e.key, title: e.key + " · " + e.summary }))) +
     filterMenu(h, filters, "label", "Label", labelOptions.map((l) => ({ value: l, title: l }))) +
     (any ? '<a class="btn quiet" href="' + escapeHtml(boardHref(h, { view: filters.view }, "view", filters.view || null)) + '">Clear</a>' : "") +
     '<span class="total">' + escapeHtml(total) + " open</span></div>"
@@ -122,15 +137,15 @@ export function renderKanban(h, columns, filters, epicNames, doneDays, state = n
 
 /**
  * The page. data: { filters, rows (open, filtered), total, columns (kanban),
- * epics [{ key, summary }], doneDays, error, state (the host's marks state,
+ * epics [{ key, summary }], projects (fetchProjects'), doneDays, error, state (the host's marks state,
  * or null), marksError }.
  */
-export function renderBoardPage(h, props, { filters, rows = [], total = 0, columns = null, epics = [], doneDays = 7, error = null, state = null, marksError = null }) {
+export function renderBoardPage(h, props, { filters, rows = [], total = 0, columns = null, epics = [], projects = [], doneDays = 7, error = null, state = null, marksError = null }) {
   const epicNames = Object.fromEntries(epics.map((e) => [e.key, e.summary]));
   let body;
   if (error) body = '<p class="empty">Board unavailable: ' + escapeHtml(error) + "</p>";
   else {
-    const toolbar = renderToolbar(h, filters, { epics, labels: labelsOnBoard(rows), total });
+    const toolbar = renderToolbar(h, filters, { epics, labels: labelsOnBoard(rows), total, projects });
     const cut = total > rows.length ? '<p class="note">Showing the first ' + escapeHtml(rows.length) + " of " + escapeHtml(total) + "; narrow the filters for the rest.</p>" : "";
     const unknown = marksError ? '<p class="note">' + escapeHtml(h.text.unknownMarks) + ": " + escapeHtml(marksError) + "</p>" : "";
     body = toolbar + cut + unknown + (filters.view === "list" || !columns ? renderList(h, rows, epicNames, undefined, state) : renderKanban(h, columns, filters, epicNames, doneDays, state));

@@ -13,6 +13,7 @@ import { requiredText, unknownKey } from '../rules/general.js';
 import * as q from '../queries/issues.js';
 import { childRowsOf, lastComments, readEvents, readInbox, readView } from '../queries/views.js';
 import { keyArg, live, liveOf } from './context.js';
+import { projectArg } from './projects.js';
 
 const DEFAULT_LIMIT = 50;
 export const MAX_LIMIT = 200;
@@ -165,12 +166,14 @@ export async function query(ctx, actor, args = {}) {
   const view = args.view;
   const p = pageArgs(args);
   const role = args.role ? String(args.role).toLowerCase() : actor;
+  if (args.project !== undefined && ['inbox', 'events'].includes(view)) throw argError(`the view ${view} takes no project.`);
   if (view === 'inbox') return inboxView(ctx, role, args, p);
   if (view === 'events') return eventsView(ctx, args, p);
   if (!ctx.views[view]) throw argError(`view is one of: ${[...Object.keys(ctx.views), 'inbox', 'events'].join(', ')}.`);
+  const project = args.project === undefined ? null : (await projectArg(ctx, args.project)).id;
   const params = await viewParams(ctx, view, args, role);
   if (!params) return empty(view, p);
-  const { total, rows } = await readView(ctx.db, ctx.views[view], params, { today: ctx.now().slice(0, 10), ...p });
+  const { total, rows } = await readView(ctx.db, ctx.views[view], params, { today: ctx.now().slice(0, 10), project, ...p });
   const items = await rowsOut(ctx, rows, args.full === true);
   if (view === 'flagged') {
     const last = await lastComments(ctx.db, rows.map((r) => r.id));

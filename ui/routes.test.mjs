@@ -5,6 +5,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import { createTracker, definePolicy } from "../index.js";
+import { FakeD1 } from "../testing.js";
+import { ownerMethods } from "../worker.js";
 import { handleUi } from "./index.js";
 
 const ROW = { key: "t1", kind: "task", summary: "First", status: "Selected", priority: "High", assignee: "ann", labels: [], blocked_by_open: 0 };
@@ -138,4 +141,52 @@ test("the Roadmap: a next link nobody is assigned reads unassigned", async () =>
   const client = { ...fakeClient(), roadmap: async () => ({ epics: [lone], completed: [] }) };
   const html = await (await roadmapCall("/t/roadmap", { client })).text();
   assert.match(html, /<td><span class="dim">unassigned<\/span> <span class="dim">on<\/span> <a class="key" href="\/t\/t4">t4<\/a><\/td>/);
+});
+
+// The pages over a tracker with two projects, an epic in each and one in none.
+async function projectPages({ projects = true } = {}) {
+  const t = createTracker({ db: new FakeD1(), policy: definePolicy({ api: "1.0", actors: () => ({ type: "human", level: "owner" }) }) });
+  if (projects) {
+    await t.orgCreate("ann", { id: "garden", name: "Garden <1>" });
+    for (const [id, name] of [["beds", "Beds"], ["fence", "Fence"]]) await t.projectCreate("ann", { org: "garden", id, name });
+    await t.projectCreate("ann", { org: "garden", id: "old", name: "Old", status: "closed" });
+  }
+  for (const project of projects ? ["beds", "fence", undefined] : [undefined]) {
+    const { key } = await t.epicCreate("ann", { summary: "Epic of " + (project ?? "none"), priority: "High", ...(project ? { project } : {}) });
+    await t.create("ann", { epic: key, summary: "Task of " + (project ?? "none"), priority: "Low", assignee: "ann", reviewer: "bob" });
+  }
+  const client = ownerMethods("ann")(t);
+  const ask = (path, init) => handleUi(new Request("https://x.test" + path, init), { client, viewer: viewer(true), ui: { chrome: { base: "/t", actors: () => ["ann", "bob"] } } });
+  return { t, ask, html: async (path) => (await ask(path)).text() };
+}
+
+test("the project switcher: on the board it narrows cards and the epic filter, drops the epic, and offers no closed project", async () => {
+  const { html } = await projectPages();
+  const all = await html("/t/board?epic=e2");
+  assert.match(all, /href="\/t\/board\?project=beds">Garden &lt;1&gt; · Beds<\/a>/);
+  assert.doesNotMatch(all, /project=old/);
+  const beds = await html("/t/board?project=beds");
+  assert.match(beds, /Task of beds/);
+  assert.doesNotMatch(beds, /Task of (fence|none)|e2 · Epic/);
+  assert.match(beds, /href="\/t\/board\?view=list&amp;project=beds"/);
+  assert.match(await html("/t/board?project=nope"), /Board unavailable: No project nope\./);
+});
+
+test("the roadmap takes a project; an issue names its own", async () => {
+  const { html } = await projectPages();
+  assert.match(await html("/t/roadmap?project=beds"), /href="\/t\/roadmap\?project=fence"/);
+  assert.match(await html("/t/t1"), /<dt>Project<\/dt><dd><a href="\/t\/board\?project=beds">beds<\/a>/);
+});
+
+test("the create form gives an epic its project", async () => {
+  const { t, ask, html } = await projectPages();
+  assert.match(await html("/t/new"), /<select name="project">/);
+  const body = new URLSearchParams({ kind: "epic", summary: "New", priority: "High", project: "fence" });
+  assert.equal((await ask("/t/new", { method: "POST", body })).headers.get("location"), "/t/e4");
+  assert.equal((await t.get("ann", { key: "e4" })).project, "fence");
+});
+
+test("without a project the pages show no switcher and no field", async () => {
+  const { html } = await projectPages({ projects: false });
+  for (const path of ["/t/board", "/t/roadmap", "/t/new", "/t/t1"]) assert.doesNotMatch(await html(path), /[Pp]roject/, path);
 });

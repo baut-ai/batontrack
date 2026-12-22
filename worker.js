@@ -218,7 +218,8 @@ export const ownerMethods = (owner) => (t) => ({
   get: (key) => rpcAnswer(() => t.get(owner, { key })),
   query: (args) => rpcAnswer(() => t.query(owner, args || {})),
   archiveGet: (key) => rpcAnswer(() => t.archiveGet(owner, { key })),
-  roadmap: () => rpcAnswer(() => t.roadmap(owner)),
+  roadmap: (args) => rpcAnswer(() => t.roadmap(owner, args || {})),
+  projects: () => rpcAnswer(() => t.projects(owner)),
   board: () => t.board(),
   epics: () => t.epics(),
   done: (window) => rpcAnswer(() => t.doneWindow(window || {})),
@@ -238,6 +239,10 @@ export const ownerMethods = (owner) => (t) => ({
   linkRemove: (args) => rpcAnswer(() => t.linkRemove(owner, args || {})),
   epicCreate: (args) => rpcAnswer(() => t.epicCreate(owner, args || {})),
   epicUpdate: (args) => rpcAnswer(() => t.epicUpdate(owner, args || {})),
+  orgCreate: (args) => rpcAnswer(() => t.orgCreate(owner, args || {})),
+  orgUpdate: (args) => rpcAnswer(() => t.orgUpdate(owner, args || {})),
+  projectCreate: (args) => rpcAnswer(() => t.projectCreate(owner, args || {})),
+  projectUpdate: (args) => rpcAnswer(() => t.projectUpdate(owner, args || {})),
 });
 
 export { pathsOf } from './app.js';

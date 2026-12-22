@@ -56,6 +56,7 @@ function renderDetails(h, issue, epicName) {
     (issue.kind === "task" ? row("Assignee", who(h, issue.assignee)) + row("Reviewer", issue.reviewer ? who(h, issue.reviewer) : "") : "") +
     row("Priority", priority(issue.priority)) +
     (issue.epic ? row("Epic", '<a href="' + h.issueHref(issue.epic) + '" style="text-decoration:none">' + epicChip(issue.epic, epicName) + "</a>") : "") +
+    row("Project", issue.project ? '<a href="' + escapeHtml(h.href("/board?project=" + encodeURIComponent(issue.project))) + '">' + escapeHtml(issue.project) + "</a>" : "") +
     row("Labels", labelChips(h, issue.labels, issue)) +
     row("Created", who(h, issue.created_by) + ' <span class="faint">' + h.when(issue.created_at) + "</span>") +
     row("Start", issue.start_at ? escapeHtml(issue.start_at) : "") +

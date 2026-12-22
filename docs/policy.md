@@ -1,21 +1,21 @@
 ---
 status: active
 audience: public
-covers: policy.js, pipeline.js, batch.js, rules/base.js, migrations.js
+covers: policy.js, pipeline.js, batch.js, rules/base.js, rules/projects.js, migrations.js
 ---
 
 # The policy
 
 `definePolicy({ api, ... })` builds what `createTracker` and `createWorker` take. Every part is optional: a policy of `{ api: POLICY_API }` alone runs the base rules over the participants in the database. The engine refuses at start a policy whose `api` is another major of `POLICY_API`, or a later minor; `/health` then says why.
 
-The operations a policy sees: `task.create`, `task.update`, `task.reviewer`, `task.transition`, `issue.description`, `comment.add`, `comment.ack`, `checklist.set|add|edit|remove`, `link.set|remove`, `epic.create|update|rollover`; and the reads `issue.get`, `view.query`, `archive.get`, `roadmap.get`.
+The operations a policy sees: `task.create`, `task.update`, `task.reviewer`, `task.transition`, `issue.description`, `comment.add`, `comment.ack`, `checklist.set|add|edit|remove`, `link.set|remove`, `epic.create|update|rollover`, `org.create|update`, `project.create|update`; and the reads `issue.get`, `view.query`, `archive.get`, `roadmap.get`, `projects.get`.
 
 ## Base rules
 
 | Id | Kind | Rule |
 | --- | --- | --- |
 | V1 | invariant | Nothing is lost: no issue, comment, ack, event, revision or archive row is deleted; a label, link or checklist item a write removes lives on in its event |
-| V2 | invariant | Every change to an issue is an event in the same batch |
+| V2 | invariant | Every change to an issue is an event in the same batch; one to an organization or a project, a row of `project_events` |
 | V3 | invariant | The archive is read-only (`A0`) |
 | V4 | invariant | A link joins two tasks and closes no cycle |
 | V5 | held | A viewer reads only; no policy lets a viewer write |
@@ -23,8 +23,11 @@ The operations a policy sees: `task.create`, `task.update`, `task.reviewer`, `ta
 | B2 | base | The reviewer is not the assignee |
 | B3 | base | Done, either resolution, by the task's reviewer or an owner; an epic's status by an owner |
 | B4 | base | Every other write by any member or owner |
+| P1 | held | An organization and a project are created and changed by an owner |
+| P2 | held | An epic takes its project once and a task stays in it; a blocks link and a rollover chain are in one project |
+| P3 | held | A closed project has no open epic |
 
-A policy may replace B2, B3 and B4 with its own rules, and may check B1, B2 or V4 at its own place in its order (`inline`). The invariants and V5 always hold.
+A policy may replace B2, B3 and B4 with its own rules, and may check B1, B2 or V4 at its own place in its order (`inline`). The invariants, V5 and P1 to P3 always hold. P2 and P3 bind only issues that have a project: a tracker without projects meets none of them. A project's `draft` and `paused` are words for whoever hands work out; the engine reads `closed` alone.
 
 ## Extension points
 

@@ -215,8 +215,9 @@ test("ownerMethods: every read and the owner's writes, as the owner; a refusal c
   const { tracker } = w.depsOf(env);
   const m = ownerMethods('ada')(tracker);
   assert.deepEqual(Object.keys(m), [
-    'get', 'query', 'archiveGet', 'roadmap', 'board', 'epics', 'done', 'resolve', 'create', 'update', 'reviewerSet', 'transition', 'descriptionSet',
+    'get', 'query', 'archiveGet', 'roadmap', 'projects', 'board', 'epics', 'done', 'resolve', 'create', 'update', 'reviewerSet', 'transition', 'descriptionSet',
     'comment', 'ack', 'checklistSet', 'checklistAdd', 'checklistEdit', 'checklistRemove', 'linkSet', 'linkRemove', 'epicCreate', 'epicUpdate',
+    'orgCreate', 'orgUpdate', 'projectCreate', 'projectUpdate',
   ]);
   const epic = await m.epicCreate({ summary: 'Garden', priority: 'High' });
   assert.equal(epic.key, 'e1');
