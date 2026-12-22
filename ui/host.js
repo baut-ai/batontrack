@@ -17,7 +17,7 @@
 // }
 // Everything is optional: a missing part reads as its default here, so
 // `uiHost({}, {})` draws every page, the Roadmap's too, with no marks, no extra nav, no verdicts.
-// viewer: { email, level, actor, owner }.
+// viewer: { email, level, actor, owner, account }: account, the address of the viewer's account page.
 import { escapeHtml } from "./escape.js";
 
 const NO_MARKS = {

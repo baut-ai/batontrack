@@ -67,10 +67,23 @@ export async function signIn(db, { email, password, source = null, userAgent = n
   return { token, pending, participant: row.id };
 }
 
-/** Whether `password` is this person's: what the account page asks before a change. */
-export async function holdsPassword(db, participant, password) {
+/**
+ * Whether `password` is this person's, asked before a change by someone
+ * already signed in: 'ok', 'wrong' or 'limited'. A browser left open must not
+ * become a place to guess it, so failures are counted as a sign-in's are.
+ */
+export async function checkPassword(db, { participant, password, now }) {
+  const { id } = await db.prepare("INSERT INTO auth_events (at, kind, participant, actor) VALUES (?1, 'password_check_failed', ?2, ?2) RETURNING id").bind(now, participant).first();
+  const { n } = await db.prepare("SELECT count(*) AS n FROM auth_events WHERE participant = ? AND kind = 'password_check_failed' AND at > ? AND id <= ?")
+    .bind(participant, minutesFrom(now, -LIMITS.minutes), id).first();
+  if (n > LIMITS.address) {
+    await turn(db, id, 'password_check_limited', participant).run();
+    return 'limited';
+  }
   const row = await db.prepare('SELECT hash FROM passwords WHERE participant = ?').bind(participant).first();
-  return verifyPassword(password, row?.hash ?? null);
+  if (!(await verifyPassword(password, row?.hash ?? null))) return 'wrong';
+  await turn(db, id, 'password_checked', participant).run();
+  return 'ok';
 }
 
 /**

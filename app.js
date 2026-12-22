@@ -15,7 +15,8 @@ import { isoOf } from './domain/vocab.js';
 import { serverOf } from './policy.js';
 import { handleApi } from './routes/api.js';
 import { handleMcp } from './routes/mcp.js';
-import { LoginError, actorFromAccess } from './auth/access.js';
+import { LoginError, accessAssertion, actorFromAccess } from './auth/access.js';
+import { readSession, sessionCookie, sessionToken } from './auth/sessions.js';
 import { handleAuthorize } from './routes/oauth.js';
 
 /** The paths under `basePath` ('' or '/<segment>…', no trailing slash). */
@@ -27,6 +28,7 @@ export function pathsOf(basePath = '') {
     authorize: `${basePath}/oauth/authorize`,
     token: `${basePath}/oauth/token`,
     register: `${basePath}/oauth/register`,
+    login: `${basePath}/login`,
   });
 }
 
@@ -91,21 +93,62 @@ export const grantHandler = (depsFor) => ({
 });
 
 /**
+ * Who a request to a tracker with accounts is from: { id, credential,
+ * session, renewed } of a session, else of Access while the deployment still
+ * has it, or null. `credential` is the secret the browser carries, which its
+ * forms are bound to; `session` the session's hash, null for Access. A
+ * session that owes its second factor is nobody.
+ */
+export async function personOf(request, env, { access, now }) {
+  const token = sessionToken(request);
+  const session = token ? await readSession(env.DB, token, now) : null;
+  if (session && !session.pending) return { id: session.participant.id, credential: token, session: session.hash, renewed: session.renewed };
+  if (!env.ACCESS_TEAM_DOMAIN || !accessAssertion(request)) return null;
+  try {
+    return { id: await access(request, env), credential: accessAssertion(request), session: null, renewed: false };
+  } catch (err) {
+    if (err instanceof LoginError) return null;
+    throw err;
+  }
+}
+
+/** The answer with the session's cookie set again, when its use was written. */
+function withRenewal(response, person) {
+  if (!person?.renewed || response.headers.has('set-cookie')) return response;
+  const out = new Response(response.body, response);
+  out.headers.append('set-cookie', sessionCookie(person.credential));
+  return out;
+}
+
+/**
  * The OAuth provider's default handler: the authorize page at its path; any
  * other path to `pages(request, env, { deps, verify })` when the instance
  * serves the tracker's pages, else 404. depsFor(env) answers { tracker,
- * identity }; `verify(request, env)` is the Access sign-in, answering the
- * participant's id or throwing a LoginError.
+ * identity, now }; `verify(request, env)` answers the participant's id or
+ * throws a LoginError: the Access sign-in, or with `accounts` (accountRoutes)
+ * the tracker's own, its pages answered first and a reader not signed in sent
+ * to its login page.
  */
-export const authorizeHandler = (paths, depsFor, { fetcher, pages } = {}) => ({
-  fetch: (request, env) => {
-    const path = new URL(request.url).pathname;
+export const authorizeHandler = (paths, depsFor, { fetcher, pages, accounts } = {}) => ({
+  fetch: async (request, env, ctx) => {
+    const url = new URL(request.url);
+    const path = url.pathname;
     if (path !== paths.authorize && typeof pages !== 'function') return json({ error: 'not found' }, 404);
     const deps = depsFor(env);
     const server = serverOf(deps.tracker.policy);
-    const verify = (req, e) => actorFromAccess(req, e, { identity: deps.identity, signIn: server.signIn, ...(fetcher ? { fetcher } : {}) });
-    if (path !== paths.authorize) return pages(request, env, { deps, verify });
-    return handleAuthorize(request, env, { verify, server: server.name });
+    const access = (req, e) => actorFromAccess(req, e, { identity: deps.identity, signIn: server.signIn, ...(fetcher ? { fetcher } : {}) });
+    if (path === paths.authorize) return handleAuthorize(request, env, { verify: access, server: server.name });
+    if (!accounts) return pages(request, env, { deps, verify: access });
+    let person;
+    const now = deps.now();
+    const who = async () => (person ??= (await personOf(request, env, { access, now })) ?? false) || null;
+    const answered = await accounts(request, env, ctx, { server: server.name, who, now });
+    if (answered) return withRenewal(answered, person);
+    if (!(await who())) {
+      const next = request.method === 'GET' ? `?next=${encodeURIComponent(path + url.search)}` : '';
+      return new Response(null, { status: 303, headers: { location: `${paths.login}${next}`, 'cache-control': 'no-store' } });
+    }
+    return withRenewal(await pages(request, env, { deps, verify: async () => person.id }), person);
   },
 });
 
