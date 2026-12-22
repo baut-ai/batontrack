@@ -126,8 +126,8 @@ function withRenewal(response, person) {
  * serves the tracker's pages, else 404. depsFor(env) answers { tracker,
  * identity, now }; `verify(request, env)` answers the participant's id or
  * throws a LoginError: the Access sign-in, or with `accounts` (accountRoutes)
- * the tracker's own, its pages answered first and a reader not signed in sent
- * to its login page.
+ * the tracker's own, its pages answered first and a reader not signed in,
+ * on the authorize page too, sent to its login page.
  */
 export const authorizeHandler = (paths, depsFor, { fetcher, pages, accounts } = {}) => ({
   fetch: async (request, env, ctx) => {
@@ -137,7 +137,7 @@ export const authorizeHandler = (paths, depsFor, { fetcher, pages, accounts } = 
     const deps = depsFor(env);
     const server = serverOf(deps.tracker.policy);
     const access = (req, e) => actorFromAccess(req, e, { identity: deps.identity, signIn: server.signIn, ...(fetcher ? { fetcher } : {}) });
-    if (path === paths.authorize) return handleAuthorize(request, env, { verify: access, server: server.name });
+    if (!accounts && path === paths.authorize) return handleAuthorize(request, env, { verify: access, server: server.name });
     if (!accounts) return pages(request, env, { deps, verify: access });
     let person;
     const now = deps.now();
@@ -148,7 +148,9 @@ export const authorizeHandler = (paths, depsFor, { fetcher, pages, accounts } = 
       const next = request.method === 'GET' ? `?next=${encodeURIComponent(path + url.search)}` : '';
       return new Response(null, { status: 303, headers: { location: `${paths.login}${next}`, 'cache-control': 'no-store' } });
     }
-    return withRenewal(await pages(request, env, { deps, verify: async () => person.id }), person);
+    const verify = async () => person.id;
+    if (path === paths.authorize) return handleAuthorize(request, env, { verify, server: server.name, credential: person.credential });
+    return withRenewal(await pages(request, env, { deps, verify }), person);
   },
 });
 

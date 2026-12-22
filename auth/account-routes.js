@@ -7,7 +7,7 @@
  *   GET, POST <base>/forgot            ask for a reset link (only with mail)
  *   GET, POST <base>/reset/<secret>    set a password from a mailed link
  *   GET       <base>/account           the person, their password, their sessions
- *   POST      <base>/account/password, <base>/account/sessions
+ *   POST      <base>/account/password, <base>/account/sessions, <base>/account/clients
  *
  * the second factor (factor-routes.js), and the team page and invitations (team-routes.js).
  *
@@ -28,6 +28,7 @@
 import { renderAccount, renderDeadLink, renderForgot, renderLogin, renderSetPassword } from '../ui/account.js';
 import { formatTime } from '../ui/host.js';
 import { LIMITS, checkPassword, setPassword, signIn } from './accounts.js';
+import { endClients, listClients } from './clients.js';
 import { formToken, formTokenValid, sameOrigin } from './csrf.js';
 import { factorRoutes } from './factor-routes.js';
 import { bad, field, formOf, goTo, page, text } from './http.js';
@@ -45,8 +46,9 @@ const PROBLEMS = {
 };
 const NOTICES = {
   saved: { ok: true, text: 'Your password is saved. Sign in with it.' },
-  changed: { ok: true, text: 'Your password is changed, and every other session has ended.' },
+  changed: { ok: true, text: 'Your password is changed, and every other session and connected client has ended.' },
   ended: { ok: true, text: 'Every other session has ended.' },
+  clients: { ok: true, text: 'Every client is disconnected. One that was at work may take a minute to stop.' },
   out: { ok: true, text: 'You are signed out.' },
   joined: { ok: true, text: 'You are in. Sign in with your address and the password you just set.' },
 };
@@ -150,9 +152,16 @@ export function accountRoutes({ base }, { mail, leaked = leakCount(), requireFac
     const notice = await refused(form, link.participant);
     if (notice) return show(422, notice);
     if (!(await spendLink(env.DB, link, { password: field(form, 'password'), now }))) return dead();
+    await endClients(env, link.participant.id);
     if (link.purpose === 'reset_password') await sendLater(call, changedMail(env, link.participant));
     return goTo(`${at.login}?notice=saved`, clearedCookie());
   }
+
+  /** The clients by the names they gave themselves. */
+  const clientNames = (env, clients) => Promise.all(clients.map(async (c) => ({
+    name: (await env.OAUTH_PROVIDER.lookupClient(c.client).catch(() => null))?.clientName || c.client,
+    since: formatTime(new Date(c.since * 1000).toISOString()),
+  })));
 
   /** The account page of the person signed in. */
   async function account({ env, server, me, now }, { status = 200, notice = null } = {}) {
@@ -160,8 +169,9 @@ export function accountRoutes({ base }, { mail, leaked = leakCount(), requireFac
       env.DB.prepare('SELECT p.name, p.email, p.level, w.set_at, m.confirmed_at FROM participants p LEFT JOIN passwords w ON w.participant = p.id LEFT JOIN mfa_totp m ON m.participant = p.id WHERE p.id = ?').bind(me.id),
       env.DB.prepare('SELECT hash, user_agent, created_at, seen_at FROM sessions WHERE participant = ? AND pending = 0 AND revoked_at IS NULL AND expires_at > ? ORDER BY seen_at DESC, created_at DESC').bind(me.id, now),
     ]);
+    const clients = await clientNames(env, await listClients(env, me.id));
     const sessions = rows.map((s) => ({ agent: browserOf(s.user_agent), created: formatTime(s.created_at), seen: formatTime(s.seen_at), current: s.hash === me.session }));
-    return page(renderAccount({ server, base, person, token: await formToken(me.credential), hasPassword: Boolean(person.set_at), factor: Boolean(person.confirmed_at), sessions, min: PASSWORD_MIN, notice }), status);
+    return page(renderAccount({ server, base, person, token: await formToken(me.credential), hasPassword: Boolean(person.set_at), factor: Boolean(person.confirmed_at), sessions, clients, min: PASSWORD_MIN, notice }), status);
   }
 
   async function changePassword(call) {
@@ -175,6 +185,7 @@ export function accountRoutes({ base }, { mail, leaked = leakCount(), requireFac
     const notice = await refused(form, person);
     if (notice) return account(call, { status: 422, notice });
     await setPassword(env.DB, { participant: me.id, password: field(form, 'password'), kind: person.set_at ? 'password_changed' : 'password_set', keep: me.session, now });
+    await endClients(env, me.id);
     await sendLater(call, changedMail(env, person));
     return goTo(`${at.account}?notice=changed`);
   }
@@ -182,6 +193,11 @@ export function accountRoutes({ base }, { mail, leaked = leakCount(), requireFac
   async function logout({ request, env, now }) {
     await endSession(env.DB, sessionToken(request), now);
     return goTo(`${at.login}?notice=out`, clearedCookie());
+  }
+
+  async function disconnect({ env, me }) {
+    await endClients(env, me.id);
+    return goTo(`${at.account}?notice=clients`);
   }
 
   async function endOthers({ env, me, now }) {
@@ -201,6 +217,7 @@ export function accountRoutes({ base }, { mail, leaked = leakCount(), requireFac
     if (path === at.account) return { GET: (c) => account(c, { notice: NOTICES[c.url.searchParams.get('notice')] ?? null }), person: true };
     if (path === `${at.account}/password`) return { POST: changePassword, person: true };
     if (path === `${at.account}/sessions`) return { POST: endOthers, person: true };
+    if (path === `${at.account}/clients`) return { POST: disconnect, person: true };
     return factorOf(path) ?? teamOf(path);
   };
 

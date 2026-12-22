@@ -19,6 +19,7 @@ import { renderInvite, renderTeam } from '../ui/team.js';
 import { renderDeadLink } from '../ui/account.js';
 import { formatTime } from '../ui/host.js';
 import { bad, field, good, goTo, page } from './http.js';
+import { endClients } from './clients.js';
 import { formToken } from './csrf.js';
 import { dropFactor } from './factor.js';
 import { LINK_MINUTES } from './links.js';
@@ -94,6 +95,7 @@ export function teamRoutes({ base, mailer, refused, noticeMail }) {
     }
     if (verb === 'factor') {
       if (!(await dropFactor(env.DB, { participant: id, by: me.id, now }))) return team(call, { status: 422, notice: bad('They have no second factor.') });
+      await endClients(env, id);
       await noticeMail(call, id, 'factor_reset');
       return goTo(`${at.team}?notice=saved`);
     }
@@ -104,6 +106,7 @@ export function teamRoutes({ base, mailer, refused, noticeMail }) {
       if (err instanceof CliError) return team(call, { status: 422, notice: bad(err.message) });
       throw err;
     }
+    if (verb === 'disable') await endClients(env, id);
     return goTo(`${at.team}?notice=saved`);
   }
 

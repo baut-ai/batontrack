@@ -1,31 +1,32 @@
 /**
- * A person's confirmation of a client on the authorize page. Access says who
- * is signing in, never which client asks, and registration is open, so a
+ * A person's confirmation of a client on the authorize page. The sign-in says
+ * who is signing in, never which client asks, and registration is open, so a
  * grant is issued only after the person has seen the client and its redirect
  * URI on a page and posted its confirmation. The confirmation is bound to the
  * request and to the person's session without a secret of our own: an HMAC,
- * keyed by the Access assertion (an HttpOnly cookie another origin cannot
- * read), over the authorize query. Only a page that person's session was
- * served can carry a valid one.
+ * keyed by the credential of the sign-in, the session's token or the Access
+ * assertion (an HttpOnly cookie another origin cannot read), over the
+ * authorize query. Only a page that person's session was served can carry a
+ * valid one.
  */
 const enc = new TextEncoder();
 const message = (query) => enc.encode(`oauth-consent\n${query}`);
-const hmacKey = (assertion) => crypto.subtle.importKey('raw', enc.encode(assertion), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify']);
+const hmacKey = (credential) => crypto.subtle.importKey('raw', enc.encode(credential), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify']);
 
 const ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ESCAPES[c]);
 
-/** The confirmation for this exact authorize query under this Access session, hex. */
-export async function consentToken(assertion, query) {
-  const sig = await crypto.subtle.sign('HMAC', await hmacKey(assertion), message(query));
+/** The confirmation for this exact authorize query under this sign-in, hex. */
+export async function consentToken(credential, query) {
+  const sig = await crypto.subtle.sign('HMAC', await hmacKey(credential), message(query));
   return [...new Uint8Array(sig)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
 /** True when token is the confirmation consentToken gives for this session and query. */
-export async function consentValid(assertion, query, token) {
+export async function consentValid(credential, query, token) {
   if (!/^[0-9a-f]{64}$/.test(token)) return false;
   const sig = Uint8Array.from(token.match(/../g), (h) => parseInt(h, 16));
-  return crypto.subtle.verify('HMAC', await hmacKey(assertion), sig, message(query));
+  return crypto.subtle.verify('HMAC', await hmacKey(credential), sig, message(query));
 }
 
 /**

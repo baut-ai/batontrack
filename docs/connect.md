@@ -8,7 +8,7 @@ covers: worker.js, routes/mcp.js
 
 A team's tracker serves MCP at `https://<host><base>/mcp`, where `<base>` is the `basePath` the Worker was built with (empty, or a path such as `/tracker`). Who connects decides how:
 
-- **A person** connects their own client with OAuth. Access signs them in on the authorize page, and the participants table says whether they may: a participant with that address, not disabled. Each person signs in as themselves.
+- **A person** connects their own client with OAuth. The authorize page signs them in, through Access or with [the tracker's own accounts](#signing-in-with-an-address-and-a-password), and the participants table says whether they may: a participant with that address, not disabled. Each person signs in as themselves.
 - **An agent** connects with a bearer token. An owner issues it with `batontrack token issue <agent id>`, which prints it once. The token is sent as `Authorization: Bearer <token>`.
 
 A disabled participant or a revoked token stops working from the next request on. A viewer can connect and read; every write is refused with the rule `V5`.
@@ -21,7 +21,7 @@ A person, with OAuth:
 claude mcp add --transport http tracker https://<host><base>/mcp
 ```
 
-Then run `/mcp` in Claude Code and choose the server to sign in. A browser opens on the tracker's authorize page, behind Access.
+Then run `/mcp` in Claude Code and choose the server to sign in. A browser opens on the tracker's authorize page, where they sign in.
 
 An agent, with its token:
 
@@ -114,5 +114,4 @@ With `accounts` the tracker signs its people in itself, on `<base>/login`: a par
 - **A second factor.** A person turns it on in `<base>/account/factor` with an authenticator app, and gets ten recovery codes. It needs a Worker secret, `ACCOUNTS_KEY`, which encrypts the apps' secrets: `openssl rand -base64 32 | npx wrangler secret put ACCOUNTS_KEY`. Keep it: with another key the apps' codes stop working, and people sign in with a recovery code or have an owner reset them. `requireFactor: true`, or a list of levels such as `['owner']`, asks for one: whoever lacks it gets the page to set it up and nothing else.
 - **Limits.** Five wrong codes in 15 minutes for a person. Five failures in 15 minutes for an address and 30 for a network address; three reset links an hour for an address.
 - **Sessions** last 30 days from their last use. A new password ends all the others, and a disabled participant's stop at once.
-
-The MCP authorize page still signs people in through Access.
+- **Clients.** The MCP authorize page signs a person in on `<base>/login`, then asks them to let the client in, as before. `<base>/account` lists the clients and disconnects them. A new password, a disable and a reset second factor disconnect them too, within a minute.
