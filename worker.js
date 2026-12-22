@@ -113,8 +113,9 @@ function pagesHandler({ handleUi, ui }, basePath, account) {
     if (!person) return new Response('not a participant', { status: 403 });
     const host = isFn(ui) ? ui(env) : (ui ?? {});
     const viewer = { actor: person.id, level: person.level, owner: person.level !== 'viewer', ...(account ? { email: person.name, account } : {}) };
+    const nav = account && person.level === 'owner' ? [...(host.chrome?.nav ?? []), { id: 'team', path: '/team', title: 'Team' }] : host.chrome?.nav;
     const client = ownerMethods(person.id)(deps.tracker);
-    return handleUi(request, { client, viewer, ui: { ...host, chrome: { ...(host.chrome ?? {}), base: basePath } } });
+    return handleUi(request, { client, viewer, ui: { ...host, chrome: { ...(host.chrome ?? {}), nav, base: basePath } } });
   };
 }
 

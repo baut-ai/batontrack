@@ -8,6 +8,7 @@
  * A message is { kind, to, name, server, url, minutes }:
  *   reset_password    a link to set a new password was asked for
  *   set_password      an owner added the person: a link to set the first one
+ *   invited           an owner made an invitation for the address: the link to join
  *   password_changed  the password changed; url is where to ask for a reset
  *
  * `texts` replaces a kind's words: { <kind>: (message) => ({ subject, lines,
@@ -17,7 +18,7 @@
 import { escapeHtml } from '../ui/escape.js';
 
 /** "30 minutes", "72 hours". */
-export const spanOf = (minutes) => (minutes % 60 === 0 && minutes > 60 ? `${minutes / 60} hours` : minutes === 60 ? 'an hour' : `${minutes} minutes`);
+export const spanOf = (minutes) => (minutes % 60 === 0 && minutes > 60 ? (minutes % 1440 === 0 && minutes > 4320 ? `${minutes / 1440} days` : `${minutes / 60} hours`) : minutes === 60 ? 'an hour' : `${minutes} minutes`);
 
 export const TEXTS = Object.freeze({
   reset_password: (m) => ({
@@ -29,6 +30,11 @@ export const TEXTS = Object.freeze({
     subject: `You were added to ${m.server}`,
     lines: [`You now have an account on ${m.server}. Set your password to sign in. The link works once, for ${spanOf(m.minutes)}.`],
     action: 'Set your password',
+  }),
+  invited: (m) => ({
+    subject: `You are invited to ${m.server}`,
+    lines: [`You are invited to join ${m.server}. The link is for this address alone and works once, for ${spanOf(m.minutes)}.`],
+    action: 'Join',
   }),
   password_changed: (m) => ({
     subject: `Your password for ${m.server} was changed`,
@@ -44,7 +50,7 @@ export function composeMail(message, texts = {}) {
   const words = texts[message.kind] ?? TEXTS[message.kind];
   if (!words) throw new TypeError(`no mail of the kind ${message.kind}`);
   const { subject, lines, action } = words(message);
-  const hello = `Hello ${oneLine(message.name)},`;
+  const hello = message.name ? `Hello ${oneLine(message.name)},` : 'Hello,';
   const p = (text) => `<p style="margin:0 0 16px">${text}</p>`;
   return {
     subject: oneLine(subject),

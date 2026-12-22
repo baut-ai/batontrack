@@ -79,7 +79,7 @@ const find = (state, id) => state.participants.find((p) => p.id === id) ?? null;
 const enabledOwners = (state) => state.participants.filter((p) => p.level === 'owner' && !p.disabled_at);
 
 /** Who acts: an enabled human owner; on an empty table, the first participant itself, which must be one. */
-function actorOf(state, by, command) {
+export function actorOf(state, by, command) {
   if (!state.participants.length) {
     if (command.verb !== 'add') fail('there are no participants yet: add the first owner, a person, with participant add.');
     if (command.level !== 'owner' || command.type !== 'human') fail('the first participant is an owner and a person: --type human --level owner.');
@@ -238,7 +238,7 @@ const CONTROL = /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g;
 const cell = (v) => String(v).replace(CONTROL, (ch) => `\\u${ch.charCodeAt(0).toString(16).padStart(4, '0')}`);
 
 /** Rows as aligned text columns. */
-function table(head, rawRows) {
+export function table(head, rawRows) {
   const rows = rawRows.map((r) => r.map(cell));
   const widths = head.map((h, i) => Math.max(h.length, ...rows.map((r) => String(r[i]).length)));
   const line = (r) => r.map((v, i) => String(v).padEnd(widths[i])).join('  ').trimEnd();

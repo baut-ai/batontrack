@@ -7,13 +7,13 @@ import { trackerStyle } from "./style.js";
 let sheet = null;
 const style = () => (sheet ??= trackerStyle());
 
-const hidden = (name, value) => '<input type="hidden" name="' + name + '" value="' + escapeHtml(value) + '">';
-const field = (label, name, attrs, hint = "") =>
+export const hidden = (name, value) => '<input type="hidden" name="' + name + '" value="' + escapeHtml(value) + '">';
+export const field = (label, name, attrs, hint = "") =>
   '<label class="field">' + escapeHtml(label) + '<input name="' + name + '" ' + attrs + ">" + (hint ? "<span>" + escapeHtml(hint) + "</span>" : "") + "</label>";
-const button = (text, kind = "primary") => '<button class="btn ' + kind + '" type="submit">' + escapeHtml(text) + "</button>";
-const form = (action, inner) => '<form class="edit" method="post" action="' + escapeHtml(action) + '">' + inner + "</form>";
+export const button = (text, kind = "primary") => '<button class="btn ' + kind + '" type="submit">' + escapeHtml(text) + "</button>";
+export const form = (action, inner) => '<form class="edit" method="post" action="' + escapeHtml(action) + '">' + inner + "</form>";
 const note = (notice) => (notice ? '<div class="verdict' + (notice.ok ? "" : " bad") + '" role="' + (notice.ok ? "status" : "alert") + '"><span>' + escapeHtml(notice.text) + "</span></div>" : "");
-const newPassword = (min) => 'type="password" autocomplete="new-password" required minlength="' + min + '"';
+export const newPassword = (min) => 'type="password" autocomplete="new-password" required minlength="' + min + '"';
 
 /** A page of its own: a title, a notice, a body. */
 export function renderAccountShell({ server, title, notice = null, body, wide = false }) {

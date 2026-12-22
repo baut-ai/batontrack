@@ -11,6 +11,9 @@
  *   batontrack token issue <id> [--label <text>]       prints the token once
  *   batontrack token revoke <hash-prefix|label>
  *   batontrack token list [<id>]
+ *   batontrack invite create --level <level> [--email <address>] [--uses <n>] [--days <n>] --url <tracker's address>
+ *   batontrack invite list | invite revoke <id>
+ *   batontrack password link <id> --url <tracker's address>   a link to set a password, how the first owner gets one
  *   batontrack migrate [--non-additive <file>]       the engine's migrations the database needs
  *
  * Every command takes --local or --remote (one of them, said every time),
@@ -28,11 +31,13 @@ import { readFileSync, realpathSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { newToken } from '../auth/sessions.js';
+import { isAccountCommand, planAccounts, readInvites } from './accounts.js';
 import { migrate } from './migrate.js';
 import { CliError, plan, readState, tokenOf } from './participants.js';
 import { sha256Hex } from '../auth/participants.js';
 
-const USAGE = `usage: batontrack participant add|level|caption|disable|enable|list ... | token issue|revoke|list ... | migrate
+const USAGE = `usage: batontrack participant add|level|caption|disable|enable|list ... | token issue|revoke|list ... | invite create|list|revoke ... | password link <id> | migrate
        options: --local | --remote, --database <name> | --config <wrangler.toml>, --as <owner id>`;
 
 /** argv after the command words: { positional, options }. */
@@ -58,6 +63,8 @@ export function commandOf(argv) {
   const [id, value] = positional;
   if (group === 'participant' && ['add', 'level', 'caption', 'disable', 'enable', 'list'].includes(verb)) return { ...options, verb, id, value };
   if (group === 'token' && ['issue', 'revoke', 'list'].includes(verb)) return { ...options, verb: `token-${verb}`, id, value };
+  if (group === 'invite' && ['create', 'list', 'revoke'].includes(verb)) return { ...options, verb: `invite-${verb}`, id, value };
+  if (group === 'password' && verb === 'link') return { ...options, verb: 'password-link', id, value };
   if (group === 'migrate') {
     const all = parseArgs(argv.slice(1));
     if (all.positional.length) throw new CliError(USAGE);
@@ -122,7 +129,7 @@ export function wranglerRunner({ database, where, command = wranglerCommand() })
 }
 
 /** Runs one command; `run(sql)` answers the rows of each statement. Answers the lines to print. */
-export async function main(argv, { run, now = () => new Date().toISOString(), random = (n) => randomBytes(n), files } = {}) {
+export async function main(argv, { run, now = () => new Date().toISOString(), random = (n) => randomBytes(n), secret = newToken, files } = {}) {
   const command = commandOf(argv);
   if (command.verb === 'migrate') return migrate({ run, nonAdditive: typeof command['non-additive'] === 'string' ? command['non-additive'] : null, ...(files ? { files } : {}) });
   const [participants, tokens] = await Promise.all(readState().map(async (sql) => (await run(sql))[0]));
@@ -131,7 +138,17 @@ export async function main(argv, { run, now = () => new Date().toISOString(), ra
     context.token = tokenOf(random(64));
     context.hash = await sha256Hex(context.token);
   }
-  const { sql, print } = plan(command, { participants, tokens }, context);
+  if (isAccountCommand(command.verb)) {
+    context.secret = secret();
+    context.hash = await sha256Hex(context.secret);
+    const invites = command.verb === 'password-link' ? [] : (await run(readInvites()))[0];
+    return send(planAccounts(command, { participants, tokens, invites }, context), run);
+  }
+  return send(plan(command, { participants, tokens }, context), run);
+}
+
+/** Sends a plan's SQL; answers what it prints. */
+async function send({ sql, print }, run) {
   if (sql.length) await run(sql.join(';\n'));
   return print;
 }
