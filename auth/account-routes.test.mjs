@@ -229,7 +229,7 @@ test('Access signs in beside the sessions while the deployment has it, and its p
 test('a session is no way into an agent: an id the instance\'s identity knows as one gets no pages', async () => {
   const identity = () => ({
     bearer: async () => null, access: async () => null, actors: () => [],
-    actor: async (id) => ({ id, type: id === 'ada' ? 'agent' : 'human', level: 'member', name: id }),
+    actor: (id) => ({ id, type: id === 'ada' ? 'agent' : 'human', level: 'member', name: id }),
   });
   const { get, enter } = await team({ identity });
   const res = await get('/t', await enter());
