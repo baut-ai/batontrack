@@ -225,3 +225,14 @@ test('Access signs in beside the sessions while the deployment has it, and its p
   assert.match(await (await get('/t/account', cy)).text(), /Current password/);
   assert.match(await (await get('/t/board', mine)).text(), /Cy &middot; member/);
 });
+
+test('a session is no way into an agent: an id the instance\'s identity knows as one gets no pages', async () => {
+  const identity = () => ({
+    bearer: async () => null, access: async () => null, actors: () => [],
+    actor: (id) => ({ id, type: id === 'ada' ? 'agent' : 'human', level: 'member', name: id }),
+  });
+  const { get, enter } = await team({ identity });
+  const res = await get('/t', await enter());
+  assert.equal(res.status, 403);
+  assert.equal(await res.text(), 'not a participant');
+});

@@ -16,7 +16,7 @@ export class Provider {
   fetch(request, env, ctx) { return this.options.defaultHandler.fetch(request, env, ctx); }
 }
 
-export async function team({ mail = true, accounts = {}, env: extra = {} } = {}) {
+export async function team({ mail = true, accounts = {}, identity, env: extra = {} } = {}) {
   const db = new FakeD1();
   const now = new Date().toISOString().replace(/\.\d+Z$/, 'Z');
   const add = (id, level, email) => db.prepare("INSERT INTO participants (id, type, level, name, email, created_by, created_at) VALUES (?, 'human', ?, ?, ?, 'ada', ?)")
@@ -29,6 +29,7 @@ export async function team({ mail = true, accounts = {}, env: extra = {} } = {})
   const w = createWorker({
     policy: definePolicy({ api: '1.0', tools: { setFor: () => [...TOOL_NAMES] } }),
     basePath: '/t',
+    ...(identity ? { identity } : {}),
     OAuthProvider: Provider,
     pages: { handleUi, ui: {} },
     accounts: { leaked: async (p) => (p === 'leaked leaked leaked' ? 9 : 0), ...(mail ? { mail: () => async (m) => { sent.push(m); } } : {}), ...accounts },
