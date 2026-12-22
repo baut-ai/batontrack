@@ -166,7 +166,12 @@ function disable(c, state, { now, by }) {
   if (p.disabled_at) fail(`${p.id} is already disabled.`);
   if (lastOwner(state, p)) fail(`${p.id} is the last enabled owner: make another owner first.`);
   const actor = actorOf(state, by, c);
-  return { sql: guarded(now, actor, 'disable', p.id, null, now, `disabled_at IS NULL${ownerStands(p)}`, `disabled_at = ${lit(now)}`), print: [`${p.id}: disabled; its tokens let nobody in from the next request, and let it in again on enable unless revoked`] };
+  const ended = `participant = ${lit(p.id)} AND EXISTS (SELECT 1 FROM participants WHERE id = ${lit(p.id)} AND disabled_at IS NOT NULL)`;
+  return { sql: [
+    ...guarded(now, actor, 'disable', p.id, null, now, `disabled_at IS NULL${ownerStands(p)}`, `disabled_at = ${lit(now)}`),
+    // A person's sign-ins end for good: an enable brings none of them back.
+    ...(p.type === 'human' ? [`UPDATE sessions SET revoked_at = ${lit(now)} WHERE revoked_at IS NULL AND ${ended}`, `UPDATE auth_tokens SET used_at = ${lit(now)} WHERE used_at IS NULL AND ${ended}`] : []),
+  ], print: [p.type === 'human' ? `${p.id}: disabled and signed out; MCP clients they let in stop now, and work again on enable unless disconnected there` : `${p.id}: disabled; its tokens let nobody in from the next request, and let it in again on enable unless revoked`] };
 }
 
 function enable(c, state, { now, by }) {

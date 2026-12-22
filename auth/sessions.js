@@ -49,13 +49,19 @@ export function sessionToken(request) {
   return null;
 }
 
-/** The insert of a new session, and its token: { token, statement }, for the batch that opens it. */
-export async function newSession(db, { participant, pending = false, userAgent = null, now }) {
+/**
+ * The insert of a new session, and its token: { token, hash, statement }, for
+ * the batch that opens it. `holds` { sql, params } is what must still be true
+ * when it is written: a password changed or a session ended since it was
+ * read must open nothing, and the statement then changes no row.
+ */
+export async function newSession(db, { participant, pending = false, userAgent = null, holds, now }) {
   const token = newToken();
   const expires = minutesFrom(now, pending ? PENDING_MINUTES : SESSION_DAYS * 24 * 60);
-  const statement = db.prepare('INSERT INTO sessions (hash, participant, pending, created_at, seen_at, expires_at, user_agent) VALUES (?, ?, ?, ?, ?, ?, ?)')
-    .bind(await sha256Hex(token), participant, pending ? 1 : 0, now, now, expires, userAgent ? String(userAgent).slice(0, 200) : null);
-  return { token, statement };
+  const hash = await sha256Hex(token);
+  const statement = db.prepare(`INSERT INTO sessions (hash, participant, pending, created_at, seen_at, expires_at, user_agent) SELECT ?, ?, ?, ?, ?, ?, ? WHERE EXISTS (${holds.sql})`)
+    .bind(hash, participant, pending ? 1 : 0, now, now, expires, userAgent ? String(userAgent).slice(0, 200) : null, ...holds.params);
+  return { token, hash, statement };
 }
 
 /**

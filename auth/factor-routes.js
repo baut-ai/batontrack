@@ -34,7 +34,8 @@ export function factorRoutes({ base, requires, nextOf, noticeMail }) {
     const participant = session.participant.id;
     const got = await takeCode(env.DB, { participant, code: field(form, 'code'), key: factorKey(env), now });
     if (got !== 'ok') return show(got === 'limited' ? 429 : 401, next, got === 'limited' ? TOO_MANY : WRONG);
-    return goTo(next, sessionCookie(await finishSignIn(env.DB, { participant, pendingHash: session.hash, userAgent: request.headers.get('User-Agent'), now })));
+    const token = await finishSignIn(env.DB, { participant, pendingHash: session.hash, userAgent: request.headers.get('User-Agent'), now });
+    return token ? goTo(next, sessionCookie(token)) : goTo(at.login);
   }
 
   async function show({ env, server, me, now }, { status = 200, notice = null } = {}) {
