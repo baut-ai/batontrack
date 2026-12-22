@@ -21,7 +21,7 @@ export { endClients } from './clients.js';
 export { sameOrigin } from './csrf.js';
 export { sha256Hex } from './participants.js';
 export { PASSWORD_MIN, leakCount, passwordProblem } from './passwords.js';
-export { minutesFrom, newToken } from './sessions.js';
+export { clearedCookie, minutesFrom, newToken } from './sessions.js';
 export { isAddress, nameProblem } from './team.js';
 
 const ID = /^[a-z][a-z0-9_-]{0,39}$/;

@@ -1251,6 +1251,7 @@
       "addressOf",
       "authEvent",
       "checkPassword",
+      "clearedCookie",
       "endClients",
       "erasePerson",
       "isAddress",
