@@ -8,13 +8,14 @@
  *   GET, POST <base>/reset/<secret>    set a password from a mailed link
  *   GET       <base>/account           the person, their password, their sessions
  *   POST      <base>/account/password, <base>/account/sessions
+ * and the team page and invitations (team-routes.js).
  *
  * Every post must come from this origin; one of a person signed in carries
  * the form token too (csrf.js). No page may be cached, framed or run a
  * script.
  *
  * accountRoutes(paths, { mail, leaked }) answers handle(request, env, ctx,
- * { server, who, now }), a Response or null for a path that is not one of
+ * { server, identity, who, now }), a Response or null for a path that is not one of
  * these. who() answers the person signed in ({ id, credential, session }) or
  * null; mail(env), when given, a function that sends a message of mail.js.
  * A mailed link is under the deployment's PUBLIC_ORIGIN, never the address
@@ -24,21 +25,11 @@ import { renderAccount, renderDeadLink, renderForgot, renderLogin, renderSetPass
 import { formatTime } from '../ui/host.js';
 import { LIMITS, checkPassword, setPassword, signIn } from './accounts.js';
 import { formToken, formTokenValid, sameOrigin } from './csrf.js';
+import { bad, field, formOf, goTo, page, text } from './http.js';
 import { LINK_MINUTES, askReset, readLink, spendLink } from './links.js';
 import { PASSWORD_MIN, leakCount, passwordProblem } from './passwords.js';
 import { clearedCookie, endSession, endSessions, sessionCookie, sessionToken } from './sessions.js';
-
-const HEADERS = {
-  'content-type': 'text/html; charset=utf-8',
-  'cache-control': 'no-store',
-  'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
-  'x-frame-options': 'DENY',
-  // A reset link is in the address: it is told to no other site.
-  'referrer-policy': 'same-origin',
-};
-const page = (html, status = 200) => new Response(html, { status, headers: HEADERS });
-const text = (status, body) => new Response(body, { status, headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' } });
-const goTo = (location, cookie) => new Response(null, { status: 303, headers: { location, 'cache-control': 'no-store', ...(cookie ? { 'set-cookie': cookie } : {}) } });
+import { teamRoutes } from './team-routes.js';
 
 const PROBLEMS = {
   short: `Use at least ${PASSWORD_MIN} characters.`,
@@ -52,8 +43,8 @@ const NOTICES = {
   changed: { ok: true, text: 'Your password is changed, and every other session has ended.' },
   ended: { ok: true, text: 'Every other session has ended.' },
   out: { ok: true, text: 'You are signed out.' },
+  joined: { ok: true, text: 'You are in. Sign in with your address and the password you just set.' },
 };
-const bad = (message) => ({ ok: false, text: message });
 const TOO_MANY = bad(`Too many attempts. Wait ${LIMITS.minutes} minutes and try again.`);
 
 /** Where to go after a sign-in: a path of this tracker, or its first page. */
@@ -80,19 +71,10 @@ export function browserOf(agent) {
 
 const sourceOf = (request) => request.headers.get('CF-Connecting-IP');
 
-async function formOf(request) {
-  try {
-    return await request.formData();
-  } catch {
-    return new FormData();
-  }
-}
-
 export function accountRoutes({ base }, { mail, leaked = leakCount() } = {}) {
   const at = { login: `${base}/login`, logout: `${base}/logout`, forgot: `${base}/forgot`, reset: `${base}/reset/`, account: `${base}/account` };
   const mailer = (env) => (typeof mail === 'function' ? mail(env) : null);
   const forgotOf = (env) => (mailer(env) ? at.forgot : null);
-  const field = (form, name) => String(form.get(name) ?? '');
 
   /** Sends after the answer; a mail that fails is logged, not told. `make` answers the message, or null for none. */
   async function sendLater({ env, ctx, server }, make) {
@@ -194,7 +176,9 @@ export function accountRoutes({ base }, { mail, leaked = leakCount() } = {}) {
     return goTo(`${at.account}?notice=ended`);
   }
 
-  // path -> { methods, handler, person: whether it needs one signed in }
+  const teamOf = teamRoutes({ base, mailer, refused });
+
+  // path -> { GET, POST, person: it needs someone signed in, owner: and an owner }
   const routeOf = (path) => {
     if (path === at.login) return { GET: login, POST: login };
     if (path === at.forgot) return { GET: forgot, POST: forgot };
@@ -203,20 +187,21 @@ export function accountRoutes({ base }, { mail, leaked = leakCount() } = {}) {
     if (path === at.account) return { GET: (c) => account(c, { notice: NOTICES[c.url.searchParams.get('notice')] ?? null }), person: true };
     if (path === `${at.account}/password`) return { POST: changePassword, person: true };
     if (path === `${at.account}/sessions`) return { POST: endOthers, person: true };
-    return null;
+    return teamOf(path);
   };
 
-  return async function handle(request, env, ctx, { server, who, now }) {
+  return async function handle(request, env, ctx, { server, identity, who, now }) {
     const url = new URL(request.url);
     const route = routeOf(url.pathname);
     if (!route) return null;
     const handler = route[request.method];
     if (!handler) return text(405, 'method not allowed');
     if (request.method === 'POST' && !sameOrigin(request)) return text(403, 'The form came from another site.');
-    const call = { request, env, ctx, url, server, who, now };
+    const call = { request, env, ctx, url, server, identity, who, now, formOf };
     if (!route.person) return handler(call);
     call.me = await who();
     if (!call.me) return goTo(at.login);
+    if (route.owner && (await identity.actor(call.me.id))?.level !== 'owner') return text(403, 'Only an owner manages the team.');
     if (request.method === 'POST') {
       call.form = await formOf(request);
       if (!(await formTokenValid(call.me.credential, field(call.form, 'token')))) return text(403, 'The form does not match this sign-in. Open the page again.');

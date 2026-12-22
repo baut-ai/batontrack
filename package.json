@@ -52,6 +52,7 @@
     "ui/tokens.json",
     "bin/batontrack.mjs",
     "bin/participants.js",
+    "bin/accounts.js",
     "bin/migrate.js",
     "migrations/",
     "docs/",

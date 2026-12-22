@@ -142,7 +142,7 @@ export const authorizeHandler = (paths, depsFor, { fetcher, pages, accounts } = 
     let person;
     const now = deps.now();
     const who = async () => (person ??= (await personOf(request, env, { access, now })) ?? false) || null;
-    const answered = await accounts(request, env, ctx, { server: server.name, who, now });
+    const answered = await accounts(request, env, ctx, { server: server.name, identity: deps.identity, who, now });
     if (answered) return withRenewal(answered, person);
     if (!(await who())) {
       const next = request.method === 'GET' ? `?next=${encodeURIComponent(path + url.search)}` : '';

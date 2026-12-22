@@ -5,10 +5,29 @@
 // never printed whole. Neutral participants: ada and cy people, bo an agent.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { definePolicy } from '../index.js';
 import { FakeD1 } from '../testing.js';
 import { participantsIdentity, sha256Hex } from '../auth/participants.js';
 import { commandOf, databaseOf, main, wranglerCommand, wranglerJson } from './batontrack.mjs';
 import { CliError, lit, plan, tokenOf, TOKEN_LENGTH } from './participants.js';
+
+/** The pages of a Worker over the CLI's database: the status a link answers. */
+async function accountsOver(db) {
+  const { createWorker } = await import('../worker.js');
+  const { handleUi } = await import('../ui/index.js');
+  class Provider {
+    constructor(options) { this.options = options; }
+    fetch(...args) { return this.options.defaultHandler.fetch(...args); }
+  }
+  const w = createWorker({ policy: definePolicy({ api: '1.0' }), basePath: '/t', OAuthProvider: Provider, pages: { handleUi, ui: {} }, accounts: { leaked: async () => 0 } });
+  const ask = async (url, init) => (await w.fetch(new Request(url, init), { PUBLIC_ORIGIN: 'https://team.test', DB: db }, {})).status;
+  // The links here are made at NOW, long past: they are kept standing.
+  const stand = () => db.db.exec("UPDATE auth_tokens SET expires_at = '2999-01-01T00:00:00Z'");
+  return {
+    get: (url) => { stand(); return ask(url); },
+    post: (url, form) => ask(url, { method: 'POST', headers: { Origin: 'https://team.test' }, body: new URLSearchParams(form) }),
+  };
+}
 
 const NOW = '2026-03-01T10:00:00.000Z';
 
@@ -185,4 +204,37 @@ test("wrangler's JSON is found past a notice; a .cmd WRANGLER is refused plainly
   for (const name of ['C:/tools/wrangler.cmd', 'wrangler.BAT']) {
     assert.throws(() => wranglerCommand({ env: { WRANGLER: name } }), (e) => e instanceof CliError && /\.cmd or \.bat/.test(e.message));
   }
+});
+
+test('password link: how the first owner gets a password; the link before it is spent', async () => {
+  const h = await seeded();
+  const { get, post } = await accountsOver(h.db);
+  const url = 'https://team.test/t/';
+  const [, first] = await h.cli(`password link ada --as ada --url ${url}`);
+  const [, link] = await h.cli(`password link ada --as ada --url ${url}`);
+  assert.match(link, /^https:\/\/team\.test\/t\/reset\/[A-Za-z0-9_-]{43}$/);
+  assert.ok(!h.sent.join().includes(link.split('/').pop()), 'the secret is not in the SQL');
+  assert.equal(await get(first), 410);
+  assert.equal(await get(link), 200);
+  assert.equal(await post(link, { password: 'staple gravel window', again: 'staple gravel window' }), 303);
+  await assert.rejects(h.cli(`password link bo --as ada --url ${url}`), /connects with a token/);
+  await assert.rejects(h.cli(`password link ada --as cy --url ${url}`), /no enabled owner/);
+  await assert.rejects(h.cli('password link ada --as ada --url http://team.test'), /an https address/);
+  await assert.rejects(h.cli('password link ada --as ada'), /--url is the address/);
+});
+
+test('invite: made, listed, taken once, ended; the page\'s rules hold here too', async () => {
+  const h = await seeded();
+  const { get } = await accountsOver(h.db);
+  const [said, link] = await h.cli('invite create --as ada --level member --days 2 --url https://team.test/t');
+  assert.match(said, /^invitation as member, 1 use\(s\), until 2026-03-03T10:00:00Z/);
+  h.db.db.exec("UPDATE invites SET expires_at = '2999-01-01T00:00:00Z'");
+  assert.equal(await get(link), 200);
+  assert.match((await h.cli('invite list')).join('\n'), /member +anyone +0\/1 +ada .* stands/);
+  assert.deepEqual(await h.cli('invite revoke 1 --as ada'), ['invitation 1 is ended']);
+  assert.equal(await get(link), 410);
+  await assert.rejects(h.cli('invite revoke 1 --as ada'), /already ended/);
+  await assert.rejects(h.cli('invite create --as ada --level owner --url https://team.test'), /by address/);
+  await assert.rejects(h.cli('invite create --as ada --level member --email cy@example.test --url https://team.test'), /another participant/);
+  await assert.rejects(h.cli('invite create --as ada --level member --uses x --url https://team.test'), /times/);
 });

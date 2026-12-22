@@ -33,7 +33,8 @@ export async function readLink(db, token, now) {
 
 /**
  * Spends a standing link on a password: true, or false when another request
- * spent it first. The link reached the address, so the address is proven.
+ * spent it first. The link reached its person, by mail or by an owner's hand,
+ * so the address counts as theirs.
  */
 export async function spendLink(db, link, { password, now }) {
   const taken = await db.prepare('UPDATE auth_tokens SET used_at = ? WHERE hash = ? AND used_at IS NULL RETURNING hash').bind(now, link.hash).first();
