@@ -70,6 +70,10 @@
           "type": "string",
           "description": "events: an actor"
         },
+        "project": {
+          "type": "string",
+          "description": "a project id: its issues alone, in every view but inbox and events"
+        },
         "full": {
           "type": "boolean",
           "description": "Issue shape instead of Row"
@@ -580,6 +584,10 @@
           },
           "description": "the checklist"
         },
+        "project": {
+          "type": "string",
+          "description": "the project it belongs to"
+        },
         "dry_run": {
           "type": "boolean",
           "description": "Run every rule and write nothing."
@@ -628,6 +636,10 @@
             "type": "string"
           },
           "description": "labels"
+        },
+        "project": {
+          "type": "string",
+          "description": "a project id"
         },
         "dry_run": {
           "type": "boolean",
@@ -685,8 +697,119 @@
     },
     "roadmap_get": {
       "type": "object",
+      "properties": {
+        "project": {
+          "type": "string",
+          "description": "a project id: its epics alone"
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "projects_get": {
+      "type": "object",
       "properties": {},
       "required": [],
+      "additionalProperties": false
+    },
+    "org_create": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "short, lower-case, never changes"
+        },
+        "name": {
+          "type": "string",
+          "description": "one line"
+        },
+        "dry_run": {
+          "type": "boolean",
+          "description": "Run every rule and write nothing."
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "additionalProperties": false
+    },
+    "org_update": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "the organization"
+        },
+        "name": {
+          "type": "string",
+          "description": "one line"
+        },
+        "dry_run": {
+          "type": "boolean",
+          "description": "Run every rule and write nothing."
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "additionalProperties": false
+    },
+    "project_create": {
+      "type": "object",
+      "properties": {
+        "org": {
+          "type": "string",
+          "description": "the organization"
+        },
+        "id": {
+          "type": "string",
+          "description": "short, lower-case, never changes"
+        },
+        "name": {
+          "type": "string",
+          "description": "one line"
+        },
+        "status": {
+          "type": "string",
+          "description": "draft, active (the default), paused or closed"
+        },
+        "dry_run": {
+          "type": "boolean",
+          "description": "Run every rule and write nothing."
+        }
+      },
+      "required": [
+        "org",
+        "id",
+        "name"
+      ],
+      "additionalProperties": false
+    },
+    "project_update": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "the project"
+        },
+        "name": {
+          "type": "string",
+          "description": "one line"
+        },
+        "status": {
+          "type": "string",
+          "description": "draft, active, paused or closed"
+        },
+        "dry_run": {
+          "type": "boolean",
+          "description": "Run every rule and write nothing."
+        }
+      },
+      "required": [
+        "id"
+      ],
       "additionalProperties": false
     }
   },
@@ -801,6 +924,7 @@
         },
         "legacy_key": true,
         "priority": true,
+        "project": true,
         "resolution": true,
         "resolved_at": true,
         "reviewer": true,
@@ -860,6 +984,7 @@
       },
       "legacy_key": true,
       "priority": true,
+      "project": true,
       "resolution": true,
       "resolved_at": true,
       "reviewer": true,
@@ -891,6 +1016,7 @@
           },
           "legacy_key": true,
           "priority": true,
+          "project": true,
           "reviewer": true,
           "start_at": true,
           "status": true,
@@ -937,8 +1063,40 @@
             "share": true,
             "total": true
           },
+          "project": true,
           "status": true,
           "summary": true
+        }
+      }
+    },
+    "orgCreate": {
+      "ok": true,
+      "org": true
+    },
+    "projectCreate": {
+      "ok": true,
+      "project": true
+    },
+    "projects": {
+      "organizations": {
+        "[]": {
+          "id": true,
+          "name": true,
+          "projects": {
+            "[]": {
+              "epics": {
+                "open": true,
+                "total": true
+              },
+              "id": true,
+              "name": true,
+              "status": true,
+              "tasks": {
+                "open": true,
+                "total": true
+              }
+            }
+          }
         }
       }
     }
@@ -969,7 +1127,12 @@
       "linkRemove",
       "linkSet",
       "live",
+      "orgCreate",
+      "orgUpdate",
       "policy",
+      "projectCreate",
+      "projectUpdate",
+      "projects",
       "query",
       "resolve",
       "reviewerSet",
@@ -997,6 +1160,11 @@
       "get",
       "linkRemove",
       "linkSet",
+      "orgCreate",
+      "orgUpdate",
+      "projectCreate",
+      "projectUpdate",
+      "projects",
       "query",
       "resolve",
       "reviewerSet",
@@ -1133,6 +1301,7 @@
       "fetchIssue",
       "fetchLinkRows",
       "fetchOpenEpics",
+      "fetchProjects",
       "fetchSummaries",
       "fetchView",
       "fetchWholeView",
@@ -1271,6 +1440,7 @@
   "migrations": [
     "0001-baseline.sql",
     "0002-participants.sql",
-    "0003-accounts.sql"
+    "0003-accounts.sql",
+    "0004-projects.sql"
   ]
 }

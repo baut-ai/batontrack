@@ -31,7 +31,7 @@ test('the steps run V4, V5, then B1-B4; only B2-B4 are replaceable; the writes a
   assert.deepEqual(REPLACEABLE, ['B2', 'B3', 'B4']);
   assert.deepEqual(Object.keys(BASE), STEPS);
   assert.ok(OPERATIONS.includes('task.create') && OPERATIONS.includes('epic.rollover'));
-  assert.equal(OPERATIONS.length, 16);
+  assert.equal(OPERATIONS.length, 20);
 });
 
 test('B1: a task is created with an assignee and a reviewer, each a human or agent at member or owner level', () => {

@@ -9,6 +9,7 @@ import { stateOf } from '../domain/shapes.js';
 import { CHECKLIST_TEXT_MAX, COMMENT_MAX } from '../domain/vocab.js';
 import { waiverComment } from '../domain/waiver.js';
 import { checkAckIds, oneLine, requiredText } from '../rules/general.js';
+import { checkLinkProjects } from '../rules/projects.js';
 import * as q from '../queries/issues.js';
 import * as w from '../queries/writes.js';
 import { eventIdsOf } from '../pipeline.js';
@@ -225,6 +226,7 @@ export const linkSet = (ctx, actor, args = {}) => write(ctx, 'link.set', actor, 
     s.edges = await q.linkEdges(ctx.db);
     return undefined;
   },
+  prepare: (op, s) => checkLinkProjects(s.link.blocker, s.link.blocked),
   plan: (op, s) => linkPlan(s),
   write(op, s, b) {
     const { plan: { blocker, blocked }, at } = s;

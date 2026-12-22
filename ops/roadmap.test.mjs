@@ -156,7 +156,8 @@ test('the same answer on every surface: the tool roadmap_get, the owner methods,
   assert.deepEqual(await ownerMethods('ana')(tracker).roadmap(), answer);
   const member = createTracker({ db, policy: policy({ actors: () => ({ type: 'agent', level: 'member' }) }) });
   assert.deepEqual(await member.roadmap('bo'), answer);
-  assert.deepEqual(TOOL_DEFS.find((t) => t.name === 'roadmap_get').inputSchema, { type: 'object', properties: {}, required: [], additionalProperties: false });
+  const { inputSchema } = TOOL_DEFS.find((t) => t.name === 'roadmap_get');
+  assert.deepEqual([Object.keys(inputSchema.properties), inputSchema.required], [['project'], []]);
 });
 
 // 201 tasks block the item; one task blocks the first 200 of them and is

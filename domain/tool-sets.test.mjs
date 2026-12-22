@@ -4,13 +4,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { TOOL_NAMES, allowedTools, unknownToolText } from './tool-sets.js';
 
-test('the catalog: twenty-one tools, each once, whoami first, frozen', () => {
-  assert.equal(TOOL_NAMES.length, 21);
-  assert.equal(new Set(TOOL_NAMES).size, 21);
+test('the catalog: twenty-six tools, each once, whoami first, frozen', () => {
+  assert.equal(TOOL_NAMES.length, 26);
+  assert.equal(new Set(TOOL_NAMES).size, 26);
   assert.equal(TOOL_NAMES[0], 'whoami');
   assert.ok(Object.isFrozen(TOOL_NAMES));
   assert.throws(() => TOOL_NAMES.push('note_add'), TypeError);
-  assert.equal(TOOL_NAMES.length, 21);
+  assert.equal(TOOL_NAMES.length, 26);
 });
 
 test('an actor holds the set the policy answers, in its order; one it answers nothing for holds none', () => {

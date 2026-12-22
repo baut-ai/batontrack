@@ -13,6 +13,7 @@ export const TOOL_NAMES = /* @__PURE__ */ Object.freeze([
   'whoami', 'task_get', 'tasks_query', 'task_create', 'task_update', 'reviewer_set', 'task_transition',
   'description_set', 'comment_add', 'comment_ack', 'checklist_set', 'checklist_add', 'checklist_edit',
   'checklist_remove', 'link_set', 'link_remove', 'epic_create', 'epic_update', 'epic_rollover', 'archive_get', 'roadmap_get',
+  'projects_get', 'org_create', 'org_update', 'project_create', 'project_update',
 ]);
 
 /**

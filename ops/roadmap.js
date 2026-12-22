@@ -3,15 +3,16 @@
  * live tasks that carry the roadmap label, their state, what blocks them and
  * who acts next. One read, open to every level; three statements in one batch.
  *
- *   roadmap() -> { epics: [Entry], completed: [Entry] }
- *   Entry = { key, keys, summary, status, progress: { done, cancelled, total, share }, items: [Item] }
+ *   roadmap({ project }) -> { epics: [Entry], completed: [Entry] }
+ *   Entry = { key, keys, summary, status, project, progress: { done, cancelled, total, share }, items: [Item] }
  *   Item  = { key, summary, status, resolution, state, assignee, reviewer, blockers_cut,
  *             next: { actor, key, as } | null, blockers: [{ key, summary, status, assignee, reviewer, blocked_by }] }
  *
  * An entry is a chain of epics by `succeeds_id`, oldest first in `keys`,
  * listed only when one of its epics holds a task with the label; a task under
  * no epic is on no entry. Each entry is
- * under its last epic's key, summary and status; it is in `completed` when
+ * under its last epic's key, summary, status and project (`project` given: that
+ * project's entries alone); it is in `completed` when
  * that epic is Done. Entries go by their last epic's number. The archive is
  * not read. The label is the policy's `roadmap.label`, `roadmap` when it
  * names none.
@@ -23,6 +24,8 @@
  * `blockers_cut`. `next` is found on the whole graph, not on the kept list,
  * within NEXT_VISITS_MAX blockers; its actor is null when nobody is assigned.
  */
+
+import { projectArg } from './projects.js';
 
 /** The label a roadmap item carries when the policy names none. */
 export const ROADMAP_LABEL = 'roadmap';
@@ -38,7 +41,7 @@ export const NEXT_VISITS_MAX = 10000;
 
 const ACCEPTANCE = ['In Review', 'QA'];
 
-const EPICS = "SELECT id, num, key, summary, status, succeeds_id FROM issues WHERE kind = 'epic' ORDER BY num";
+const EPICS = "SELECT id, num, key, summary, status, succeeds_id, project FROM issues WHERE kind = 'epic' ORDER BY num";
 const ITEMS = `SELECT i.id, i.num, i.key, i.summary, i.status, i.resolution, i.assignee, i.reviewer, i.parent_id
   FROM issues i JOIN issue_labels l ON l.issue_id = i.id AND l.label = ? WHERE i.kind = 'task' ORDER BY i.num`;
 // Every edge from an open blocker: who it blocks, and the blocker itself.
@@ -152,7 +155,8 @@ function progressOf(items) {
 }
 
 /** The roadmap of the board `ctx` reads. `actor` is the caller's; every level reads it. */
-export async function roadmap(ctx) {
+export async function roadmap(ctx, actor, args = {}) {
+  const project = args.project === undefined ? null : (await projectArg(ctx, args.project)).id;
   const label = ctx.policy.roadmap.label;
   const [epics, items, edges] = (await ctx.db.batch([
     ctx.db.prepare(EPICS), ctx.db.prepare(ITEMS).bind(label), ctx.db.prepare(OPEN_EDGES),
@@ -161,10 +165,11 @@ export async function roadmap(ctx) {
   const out = { epics: [], completed: [] };
   const budget = { left: ANSWER_BLOCKERS_MAX };
   for (const { last, chain } of chainsOf(epics)) {
+    if (project && last.project !== project) continue;
     const ids = new Set(chain.map((e) => e.id));
     const own = items.filter((t) => ids.has(t.parent_id)).map((t) => itemOf(t, open, budget));
     if (!own.length) continue;
-    const entry = { key: last.key, keys: chain.map((e) => e.key), summary: last.summary, status: last.status, progress: progressOf(own), items: own };
+    const entry = { key: last.key, keys: chain.map((e) => e.key), summary: last.summary, status: last.status, project: last.project ?? null, progress: progressOf(own), items: own };
     (last.status === 'Done' ? out.completed : out.epics).push(entry);
   }
   return out;

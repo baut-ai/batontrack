@@ -50,7 +50,7 @@ function merge(trees) {
 
 const sorted = (list) => [...list].sort();
 
-/** The read and write answers of a sample board: one epic, two tasks, a link, a comment, the roadmap label. */
+/** The read and write answers of a sample board: one epic, two tasks, a link, a comment, the roadmap label; an organization and its project. */
 async function shapes() {
   const people = { ana: { type: 'human', level: 'owner' }, ben: { type: 'agent', level: 'member' }, cleo: { type: 'human', level: 'member' } };
   const db = new FakeD1();
@@ -66,6 +66,9 @@ async function shapes() {
   out.getEpic = await t.get('ana', { key: 'e1' });
   out.query = await t.query('ana', { view: 'board' });
   out.roadmap = await t.roadmap('ana');
+  out.orgCreate = await t.orgCreate('ana', { id: 'garden', name: 'Garden' });
+  out.projectCreate = await t.projectCreate('ana', { org: 'garden', id: 'beds', name: 'Beds' });
+  out.projects = await t.projects('ana');
   return Object.fromEntries(Object.entries(out).map(([k, v]) => [k, fieldsOf(v)]));
 }
 

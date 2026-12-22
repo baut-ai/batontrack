@@ -20,7 +20,7 @@ const SIDE = {
 
 test('the Issue: every column, the side tables shaped, a flag, labels without nulls', () => {
   const issue = issueShape(ROW, SIDE);
-  assert.deepEqual(Object.keys(issue), ['key', 'kind', 'legacy_key', 'legacy_updated', 'summary', 'status', 'resolution', 'priority', 'epic', 'assignee',
+  assert.deepEqual(Object.keys(issue), ['key', 'kind', 'legacy_key', 'legacy_updated', 'summary', 'status', 'resolution', 'priority', 'epic', 'project', 'assignee',
     'created_by', 'reviewer', 'labels', 'flag', 'start_at', 'created_at', 'updated_at', 'resolved_at', 'description', 'desc_rev', 'blocks', 'blocked_by',
     'checklist', 'comments', 'events']);
   assert.deepEqual(issue.labels, ['urgent']);
@@ -85,7 +85,7 @@ test('an archived issue: its JSON columns read, a broken one as its default, its
 test('the rule state of a row, and the cursor: an offset there and back, anything else read as the start', () => {
   assert.deepEqual(stateOf(ROW), {
     id: 7, key: 't4', kind: 'task', num: 4, legacy_key: 'OLD-3', status: 'In Review', priority: 'High', assignee: 'ben', reviewer: 'cleo',
-    created_by: 'ana', epic: 'e1', labels: ['urgent'], flagged: true, desc_rev: 2, description: 'Beds.',
+    created_by: 'ana', epic: 'e1', project: null, labels: ['urgent'], flagged: true, desc_rev: 2, description: 'Beds.',
   });
   assert.equal(decodeCursor(encodeCursor(150)), 150);
   for (const bad of [null, '', 'x', btoa('{"o":-1}'), btoa('{"o":1.5}')]) assert.equal(decodeCursor(bad), 0, String(bad));

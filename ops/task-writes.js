@@ -9,11 +9,15 @@
 import { keyOf, sequenceOf } from '../domain/keys.js';
 import { Refusal, argError } from '../domain/refusal.js';
 import { stateOf } from '../domain/shapes.js';
+import { isOpen } from '../domain/vocab.js';
 import { checkNoWriterArg, descriptionText } from '../rules/general.js';
+import { checkEpicProject, checkLinkProjects, checkOpenProject, checkTaskMove, checkTies } from '../rules/projects.js';
 import * as q from '../queries/issues.js';
+import { foreignInChain, foreignLink, projectById } from '../queries/projects.js';
 import * as w from '../queries/writes.js';
 import { eventIdsOf } from '../pipeline.js';
 import { issueOf, live, write } from './context.js';
+import { projectArg } from './projects.js';
 import { createPlan, epicCreatePlan, epicUpdatePlan, reviewerPlan, rolloverPlan, transitionPlan, updatePlan } from './plans.js';
 
 /** The targets of a blocks or blocked_by list, as rule state; refuses unknown keys. */
@@ -38,6 +42,9 @@ function labelAdds(ctx, b, { key, rows, actor, at }) {
   }
 }
 
+/** An epic's project as an event: of the kind `epic`, since the kinds an event may have are the schema's. */
+const projectEvent = (b, { key, to, actor, at }) => b.event({ at, actor, kind: 'epic', key, field: 'project', from: null, to });
+
 export const create = (ctx, actor, given = {}) => write(ctx, 'task.create', actor, given, {
   async load(op, s) {
     s.epicRow = s.args.epic ? await epicArg(ctx, s.args.epic) : null;
@@ -45,6 +52,9 @@ export const create = (ctx, actor, given = {}) => write(ctx, 'task.create', acto
     s.blocks = await targets(ctx, stringKeys(s.args.blocks));
     s.blocked = await targets(ctx, stringKeys(s.args.blocked_by));
     s.edges = await q.linkEdges(ctx.db);
+  },
+  prepare(op, s) {
+    for (const t of [...s.blocks, ...s.blocked]) checkLinkProjects({ project: s.epic?.project }, t);
   },
   plan: (op, s) => createPlan(ctx, s),
   async write(op, s, b) {
@@ -75,6 +85,10 @@ export const create = (ctx, actor, given = {}) => write(ctx, 'task.create', acto
 });
 
 export const epicCreate = (ctx, actor, args = {}) => write(ctx, 'epic.create', actor, args, {
+  async prepare(op, s) {
+    s.project = s.args.project === undefined ? null : await projectArg(ctx, s.args.project);
+    checkOpenProject(s.project);
+  },
   plan: (op, s) => epicCreatePlan(ctx, s),
   async write(op, s, b) {
     const { plan, at } = s;
@@ -82,9 +96,10 @@ export const epicCreate = (ctx, actor, args = {}) => write(ctx, 'epic.create', a
     s.key = key;
     b.add(w.bumpSequence(ctx.db, 'e', num));
     b.add(w.insertIssue(ctx.db, { kind: 'epic', num, key, summary: plan.summary, description: plan.description, status: 'Selected',
-      priority: plan.priority, created_by: op.actor, created_at: at, updated_at: at }));
+      priority: plan.priority, created_by: op.actor, created_at: at, updated_at: at, project: plan.project }));
     b.add(w.insertRevision(ctx.db, key, 1, plan.description, op.actor, at));
     b.event({ at, actor: op.actor, kind: 'create', key, to: 'Selected' });
+    if (plan.project) projectEvent(b, { key, to: plan.project, actor: op.actor, at });
     labelAdds(ctx, b, { key, rows: plan.labels.map((label) => ({ label, set_by: op.actor })), actor: op.actor, at });
     plan.checklist.forEach((text, i) => b.row(w.insertChecklistItem(ctx.db, key, i + 1, text, 'todo', op.actor, at), key, i + 1));
   },
@@ -94,8 +109,8 @@ export const epicCreate = (ctx, actor, args = {}) => write(ctx, 'epic.create', a
 /**
  * epic_rollover: the epic that continues one grown too long, in one batch.
  * The new epic takes the old one's summary numbered on (successorSummary),
- * its description, DoD items in their states, priority, labels with who set
- * them and creator; then the policy's write may carry more onto it (X2); then
+ * its description, DoD items in their states, priority, project, labels with
+ * who set them and creator; then the policy's write may carry more onto it (X2); then
  * every open task moves to it, each epic gets a comment naming the other, and
  * the old epic closes, `done`, keeping its Done tasks. The key is read before
  * R0, as it always was.
@@ -121,9 +136,10 @@ export const epicRollover = (ctx, actor, args = {}) => write(ctx, 'epic.rollover
     s.key = key;
     b.add(w.bumpSequence(ctx.db, 'e', num));
     b.add(w.insertIssue(ctx.db, { kind: 'epic', num, key, summary: plan.summary, description: row.description, status: 'Selected',
-      priority: row.priority, created_by: row.created_by, created_at: at, updated_at: at, succeeds: row.key }));
+      priority: row.priority, created_by: row.created_by, created_at: at, updated_at: at, succeeds: row.key, project: row.project }));
     b.add(w.insertRevision(ctx.db, key, 1, row.description, op.actor, at));
     b.event({ at, actor: op.actor, kind: 'create', key, to: 'Selected' });
+    if (row.project) projectEvent(b, { key, to: row.project, actor: op.actor, at });
     labelAdds(ctx, b, { key, rows: plan.labels, actor: op.actor, at });
     plan.checklist.forEach((c, i) => b.row(w.insertChecklistItem(ctx.db, key, i + 1, c.text, c.state, op.actor, at), key, i + 1));
   },
@@ -193,6 +209,10 @@ function fieldStatements(b, row, ch, { actor, at }) {
     set.epic = ch.epic;
     b.event({ at, actor, kind: 'epic', key: row.key, from: row.epic, to: ch.epic });
   }
+  if (ch.project !== undefined) {
+    set.project = ch.project;
+    projectEvent(b, { key: row.key, to: ch.project, actor, at });
+  }
   if (ch.flag !== undefined) {
     set.flagged_at = ch.flag ? at : null;
     set.flagged_by = ch.flag ? actor : null;
@@ -213,6 +233,12 @@ export const update = (ctx, actor, args = {}) => write(ctx, 'task.update', actor
     await issueOf(ctx, s);
     s.newEpic = s.args.epic === undefined ? null : await epicArg(ctx, s.args.epic);
   },
+  async prepare(op, s) {
+    const { issue, newEpic } = s;
+    if (issue.kind !== 'task' || newEpic?.kind !== 'epic') return;
+    checkTaskMove(issue, newEpic);
+    if (newEpic.project && !issue.project) checkTies(newEpic.project, { link: await foreignLink(ctx.db, issue.id, newEpic.project) });
+  },
   plan: (op, s) => updatePlan(ctx, s),
   write: (op, s, b) => changeStatements(ctx, b, s, op, s.plan),
 });
@@ -223,6 +249,16 @@ export const epicUpdate = (ctx, actor, args = {}) => write(ctx, 'epic.update', a
   async load(op, s) {
     await issueOf(ctx, s);
     checkNoWriterArg(s.args);
+  },
+  async prepare(op, s) {
+    const { issue } = s;
+    if (s.args.project === undefined || issue.kind !== 'epic') return;
+    s.project = await projectArg(ctx, s.args.project);
+    const { id } = s.project;
+    if (id === issue.project) return;
+    checkEpicProject(issue, id);
+    if (isOpen(issue.status)) checkOpenProject(s.project);
+    checkTies(id, { link: await foreignLink(ctx.db, issue.id, id), chained: await foreignInChain(ctx.db, issue.id, id) });
   },
   plan: (op, s) => epicUpdatePlan(ctx, s),
   write: (op, s, b) => changeStatements(ctx, b, s, op, s.plan),
@@ -240,6 +276,10 @@ export const reviewerSet = (ctx, actor, args = {}) => write(ctx, 'task.reviewer'
 
 export const transition = (ctx, actor, args = {}) => write(ctx, 'task.transition', actor, args, {
   load: (op, s) => issueOf(ctx, s),
+  async prepare(op, s) {
+    const { issue } = s;
+    if (issue.kind === 'epic' && issue.project && !isOpen(issue.status)) checkOpenProject(await projectById(ctx.db, issue.project));
+  },
   plan: (op, s) => transitionPlan(ctx, s),
   write(op, s, b) {
     const { plan: { to, resolution }, at } = s;

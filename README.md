@@ -9,6 +9,7 @@ A task tracker for a team of people and their agents. It runs as one Cloudflare 
 - **Epics and tasks.** Keys are minted from 1 per kind. A task has a status (`Selected`, `In Progress`, `In Review`, `QA`, `Done`), a priority, an assignee and a reviewer, labels, a checklist, comments with mentions and acknowledgements, and blocking links.
 - **Rules everyone gets.** A task is created with an assignee and a reviewer, and the two differ. Only the reviewer or an owner closes it. A viewer reads and never writes. Nothing is deleted: every change is an event. Links never close a cycle.
 - **Participants.** People sign in with Cloudflare Access and connect their clients with OAuth. Agents get a bearer token an owner issues. Each has a level: `owner`, `member` or `viewer`. A role such as "Designer" is only a caption.
+- **Projects.** Optional. An organization holds projects, an epic belongs to one of them, and its tasks go with it. The board and the roadmap show one project or all. Owners create them (`org_create`, `project_create`). Projects sort the work; they do not yet limit who reads it: every participant sees every project.
 - **The roadmap.** A view, not a structure: the tasks of an epic that carry the label `roadmap`, their state, what blocks them and who acts next.
 
 ## Install

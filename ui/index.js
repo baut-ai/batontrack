@@ -11,7 +11,7 @@ export {
   readCreateValues, verdictOf,
 } from "./forms.js";
 export {
-  fetchBoard, fetchDesk, fetchDone, fetchEpicTitles, fetchIssue, fetchLinkRows, fetchOpenEpics, fetchSummaries, fetchView, fetchWholeView,
+  fetchBoard, fetchDesk, fetchDone, fetchEpicTitles, fetchIssue, fetchLinkRows, fetchOpenEpics, fetchProjects, fetchSummaries, fetchView, fetchWholeView,
   PAGE_LIMIT, resolveKeys, runSteps,
 } from "./client.js";
 export { formatTime, loadMarks, uiHost } from "./host.js";

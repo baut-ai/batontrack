@@ -62,13 +62,14 @@ export function createPlan(ctx, { args, epicRow, blocks, blocked }) {
   };
 }
 
-/** epic_create: the epic, its labels and DoD. */
-export function epicCreatePlan(ctx, { args }) {
+/** epic_create: the epic, its project, labels and DoD. */
+export function epicCreatePlan(ctx, { args, project }) {
   const summary = oneLine('summary', requiredText(args, 'summary'), SUMMARY_MAX);
   const priority = requiredText(args, 'priority');
   checkEnum('priority', priority, PRIORITIES);
   return {
     summary, priority, labels: registered(ctx, lower(args, 'labels'), 'epic'), description: descriptionText(args.description), checklist: checklistTexts(args),
+    project: project?.id ?? null,
   };
 }
 
@@ -106,8 +107,8 @@ export function updatePlan(ctx, { args, issue, newEpic }) {
   return out;
 }
 
-/** epic_update: { summary?, priority?, add, remove }, the labels each in the order the call gives them. */
-export function epicUpdatePlan(ctx, { args, issue }) {
+/** epic_update: { summary?, priority?, project?, add, remove }, the labels each in the order the call gives them. */
+export function epicUpdatePlan(ctx, { args, issue, project }) {
   if (issue.kind !== 'epic') throw argError(`${issue.key} is a task: task_update changes a task.`);
   const out = {};
   if (args.summary !== undefined) out.summary = oneLine('summary', String(args.summary).trim(), SUMMARY_MAX);
@@ -115,6 +116,7 @@ export function epicUpdatePlan(ctx, { args, issue }) {
     checkEnum('priority', args.priority, PRIORITIES);
     if (args.priority !== issue.priority) out.priority = args.priority;
   }
+  if (project && project.id !== issue.project) out.project = project.id;
   out.add = registered(ctx, lower(args, 'labels_add').filter((l) => !issue.labels.includes(l)), 'epic');
   out.remove = lower(args, 'labels_remove').filter((l) => issue.labels.includes(l));
   return out;

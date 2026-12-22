@@ -11,11 +11,11 @@ export const bumpSequence = (db, name, expected) =>
 
 export const insertIssue = (db, r) => db.prepare(`INSERT INTO issues (kind, num, key, legacy_key, legacy_updated, summary, description,
     status, resolution, resolved_at, priority, parent_id, assignee, reviewer, created_by, start_at, flagged_at, flagged_by, created_at, updated_at,
-    succeeds_id)
-  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ${ID}, ?, ?, ?, ?, ?, ?, ?, ?, ${ID})`)
+    succeeds_id, project)
+  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ${ID}, ?, ?, ?, ?, ?, ?, ?, ?, ${ID}, ?)`)
   .bind(r.kind, r.num, r.key, r.legacy_key ?? null, r.legacy_updated ?? null, r.summary, r.description ?? '', r.status,
     r.resolution ?? null, r.resolved_at ?? null, r.priority, r.epic ?? null, r.assignee ?? null, r.reviewer ?? null, r.created_by, r.start_at ?? null,
-    r.flagged_at ?? null, r.flagged_by ?? null, r.created_at, r.updated_at, r.succeeds ?? null);
+    r.flagged_at ?? null, r.flagged_by ?? null, r.created_at, r.updated_at, r.succeeds ?? null, r.project ?? null);
 
 /**
  * The rollover's move of every open task of epic `from` to epic `to`: the
@@ -31,7 +31,7 @@ export const moveOpenTasks = (db, from, to, now) => db.prepare(`UPDATE issues SE
 
 /** Columns a write may set on an issue by name; anything else is a defect of the caller. */
 const COLUMNS = /* @__PURE__ */ new Set(['summary', 'description', 'desc_rev', 'status', 'resolution', 'resolved_at', 'priority', 'assignee', 'reviewer',
-  'start_at', 'flagged_at', 'flagged_by', 'legacy_updated', 'created_by', 'created_at']);
+  'start_at', 'flagged_at', 'flagged_by', 'legacy_updated', 'created_by', 'created_at', 'project']);
 
 /** UPDATE one issue: `set` is { column: value }; updated_at always moves. parent by epic key as `epic`. */
 export function updateIssue(db, key, set, now) {

@@ -5,7 +5,7 @@
 
 /** Every column of an issue, its epic's key and its labels as JSON. */
 export const ISSUE_SELECT = `SELECT i.id, i.kind, i.num, i.key, i.legacy_key, i.legacy_updated, i.summary, i.description, i.desc_rev,
-  i.status, i.resolution, i.resolved_at, i.priority, i.parent_id, p.key AS epic, i.assignee, i.reviewer, i.created_by, i.start_at,
+  i.status, i.resolution, i.resolved_at, i.priority, i.parent_id, p.key AS epic, COALESCE(i.project, p.project) AS project, i.assignee, i.reviewer, i.created_by, i.start_at,
   i.flagged_at, i.flagged_by, i.created_at, i.updated_at,
   (SELECT json_group_array(label) FROM (SELECT label FROM issue_labels WHERE issue_id = i.id ORDER BY label)) AS labels_json,
   (SELECT s.key FROM issues s WHERE s.id = i.succeeds_id) AS succeeds,

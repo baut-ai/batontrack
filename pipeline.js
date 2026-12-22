@@ -39,8 +39,8 @@ import { BASE, OPERATIONS, STEPS } from './rules/base.js';
 import { isPolicy } from './policy.js';
 import { effectsOf, readOnly, writeBatch } from './batch.js';
 
-/** Writes that change no issue and so carry no event: an ack (V2). */
-const NO_EVENT = ['comment.ack'];
+/** Writes that change no issue and so carry no event: an ack, and an organization's or a project's, logged in project_events (V2). */
+const NO_EVENT = ['comment.ack', 'org.create', 'org.update', 'project.create', 'project.update'];
 
 /** `value` and everything in it, frozen. */
 function deepFreeze(value) {

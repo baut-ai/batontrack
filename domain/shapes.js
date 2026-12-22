@@ -37,6 +37,7 @@ export function stateOf(row) {
     reviewer: row.reviewer ?? null,
     created_by: row.created_by,
     epic: row.epic,
+    project: row.project ?? null,
     labels: labelsOf(row),
     flagged: Boolean(row.flagged_at),
     desc_rev: row.desc_rev,
@@ -80,6 +81,7 @@ export function issueShape(row, { checklist = [], comments = [], links = [], eve
     resolution: row.resolution ?? null,
     priority: row.priority,
     epic: row.epic ?? null,
+    project: row.project ?? null,
     assignee: row.assignee ?? null,
     created_by: row.created_by,
     reviewer: row.reviewer ?? null,
@@ -127,6 +129,7 @@ export function rowShape(row) {
     status: row.status,
     priority: row.priority,
     epic: row.epic ?? null,
+    project: row.project ?? null,
     assignee: row.assignee ?? null,
     reviewer: row.reviewer ?? null,
     labels,
@@ -187,6 +190,7 @@ export function archivedRowShape(row, epic, { full = false } = {}) {
     resolution: row.resolution ?? null,
     priority: row.priority,
     epic: epic ?? row.parent_key ?? null,
+    project: null,
     assignee: row.assignee ?? null,
     created_by: row.created_by ?? null,
     reviewer: null,
@@ -219,7 +223,7 @@ export function archivedRowShape(row, epic, { full = false } = {}) {
  * policy's field takes none of them.
  */
 export const ISSUE_NAMES = /* @__PURE__ */ Object.freeze([
-  'key', 'kind', 'legacy_key', 'legacy_updated', 'summary', 'status', 'resolution', 'priority', 'epic', 'assignee', 'created_by',
+  'key', 'kind', 'legacy_key', 'legacy_updated', 'summary', 'status', 'resolution', 'priority', 'epic', 'project', 'assignee', 'created_by',
   'reviewer', 'labels', 'flag', 'start_at', 'created_at', 'updated_at', 'resolved_at', 'description', 'desc_rev', 'blocks',
   'blocked_by', 'checklist', 'comments', 'events', 'succeeds', 'successor', 'children', 'blocked_by_open', 'blocks_open',
   'archived', 'links', 'legacy_people', 'moves', 'last_comment',

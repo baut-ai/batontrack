@@ -161,6 +161,7 @@ export function readCreateValues(form) {
   return {
     kind: text(form, "kind") === "epic" ? "epic" : "task",
     epic: text(form, "epic"),
+    project: text(form, "project"),
     summary: text(form, "summary"),
     assignee: text(form, "assignee"),
     reviewer: text(form, "reviewer"),
@@ -185,7 +186,7 @@ export function planCreate(values) {
     checklist: lines(values.checklist),
     ...optional("description", values.description),
   };
-  if (values.kind === "epic") return { steps: [{ call: "epicCreate", args: { ...common, labels: values.labels } }] };
+  if (values.kind === "epic") return { steps: [{ call: "epicCreate", args: { ...common, labels: values.labels, ...optional("project", values.project) } }] };
   const args = {
     ...common,
     epic: values.epic,

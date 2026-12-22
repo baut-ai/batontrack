@@ -94,6 +94,13 @@ export function buildCounts(h, rows, { today, state = null } = {}) {
 }
 
 const EPIC_KEY = /^e\d+$/i;
+const PROJECT_ID = /^[a-z][a-z0-9-]{0,39}$/;
+
+/** The project a page's address names, or null. */
+export function readProject(params) {
+  const id = String(params.get("project") || "").trim().toLowerCase();
+  return PROJECT_ID.test(id) ? id : null;
+}
 
 /**
  * The board's filters from the query string, each checked against the
@@ -107,6 +114,7 @@ export function readBoardFilters(h, params) {
   if (STATUSES.includes(get("status"))) filters.status = get("status");
   if (h.actors().includes(get(h.actorParam).toLowerCase())) filters.who = get(h.actorParam).toLowerCase();
   if (EPIC_KEY.test(get("epic"))) filters.epic = get("epic").toLowerCase();
+  if (readProject(params)) filters.project = readProject(params);
   if (h.labelNames().includes(get("label"))) filters.label = get("label");
   if (get("view") === "list") filters.view = "list";
   return filters;
@@ -119,6 +127,7 @@ export function boardViewArgs(filters) {
     ...(filters.status ? { status: filters.status } : {}),
     ...(filters.who ? { assignee: filters.who } : {}),
     ...(filters.epic ? { epic: filters.epic } : {}),
+    ...(filters.project ? { project: filters.project } : {}),
     ...(filters.label ? { label: filters.label } : {}),
   };
 }
@@ -127,7 +136,7 @@ export function boardViewArgs(filters) {
 export function boardHref(h, filters, name, value) {
   const next = { ...filters, [name]: value };
   const search = new URLSearchParams();
-  for (const key of ["view", "who", "status", "epic", "label"]) if (next[key]) search.set(key === "who" ? h.actorParam : key, next[key]);
+  for (const key of ["view", "project", "who", "status", "epic", "label"]) if (next[key]) search.set(key === "who" ? h.actorParam : key, next[key]);
   const query = search.toString();
   return h.base + "/board" + (query ? "?" + query : "");
 }
@@ -163,6 +172,7 @@ export const COLUMN_LIMIT = 30;
 export function passesFilters(row, filters) {
   if (filters.who && row.assignee !== filters.who) return false;
   if (filters.epic && row.epic !== filters.epic) return false;
+  if (filters.project && row.project !== filters.project) return false;
   if (filters.label && !(row.labels || []).includes(filters.label)) return false;
   return true;
 }
