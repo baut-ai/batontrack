@@ -173,13 +173,15 @@ export async function takeCode(db, { participant, code, key, now }) {
   return 'wrong';
 }
 
-/** The session a passed second factor opens in place of the pending one: its token. A new secret, so the one that waited opens nothing. */
+/** The session a passed second factor opens in place of the pending one: its token, a new secret, so the one that waited opens nothing; null when that one was ended meanwhile. */
 export async function finishSignIn(db, { participant, pendingHash, userAgent, now }) {
   const { email } = await db.prepare('SELECT lower(email) AS email FROM participants WHERE id = ?').bind(participant).first();
-  const { token, statement } = await newSession(db, { participant, userAgent, now });
+  const { token, statement } = await newSession(db, {
+    participant, userAgent, now, holds: { sql: 'SELECT 1 FROM sessions WHERE hash = ? AND revoked_at IS NULL', params: [pendingHash] },
+  });
+  const [opened] = await db.batch([statement, db.prepare('UPDATE sessions SET revoked_at = ? WHERE hash = ? AND revoked_at IS NULL').bind(now, pendingHash)]);
+  if (!opened.meta.changes) return null;
   await db.batch([
-    db.prepare('UPDATE sessions SET revoked_at = ? WHERE hash = ?').bind(now, pendingHash),
-    statement,
     authEvent(db, { at: now, kind: 'sign_in', participant, subject: await sha256Hex(email) }),
   ]);
   return token;

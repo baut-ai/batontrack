@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createWorker } from '../worker.js';
-import { browserOf, nextPath } from './account-routes.js';
+import { browserOf, networkOf, nextPath } from './account-routes.js';
 import { LIMITS } from './accounts.js';
 import { NEW, ORIGIN, PASSWORD, Provider, cookieOf, team, tokenIn, where } from './accounts-fixture.mjs';
 import { RESET_LIMITS } from './links.js';
@@ -32,8 +32,21 @@ test('where a sign-in leads is a path of this tracker, whatever the form says', 
   const ok = (v) => nextPath(v, ORIGIN, '/t');
   assert.equal(ok('/t/board?x=1'), '/t/board?x=1');
   for (const v of ['https://evil.example/', '//evil.example/t/', '/\\evil.example', '/other', '/tx', '/t/../other', 'javascript:alert(1)', '/t\n/x', null, '']) assert.equal(ok(v), '/t', String(v));
-  assert.equal(nextPath('//evil.example', ORIGIN, ''), '/');
+  for (const v of ['//evil.example', '/.//evil.example/x', '/%2e//evil.example', '/a/..//evil.example']) assert.equal(nextPath(v, ORIGIN, ''), '/', v);
   assert.equal(nextPath('/board', ORIGIN, ''), '/board');
+});
+
+test('the limits count an IPv6 network, not each of its addresses', async () => {
+  assert.equal(networkOf('192.0.2.1'), '192.0.2.1');
+  assert.equal(networkOf('::ffff:192.0.2.1'), '192.0.2.1');
+  assert.equal(networkOf('2001:db8::1'), '2001:db8:0:0::/64');
+  assert.equal(networkOf('2001:0DB8:0:0:a:b:c:d'), '2001:db8:0:0::/64');
+  assert.equal(networkOf('::1'), '0:0:0:0::/64');
+  assert.equal(networkOf(null), null);
+  const { post } = await team();
+  const codes = [];
+  for (let i = 0; i <= LIMITS.source; i += 1) codes.push((await post('/t/login', { email: `n${i}@example.test`, password: 'x' }, null, { 'CF-Connecting-IP': `2001:db8::${i.toString(16)}` })).status);
+  assert.equal(codes.at(-1), 429);
 });
 
 test('a session is shown by its browser and system', () => {

@@ -64,7 +64,8 @@ export function nextPath(value, origin, base) {
   } catch {
     return home;
   }
-  const inside = url.origin === origin && (url.pathname === base || url.pathname.startsWith(`${base}/`));
+  // `/.//host` is read as the path `//host`, which a browser takes for another site.
+  const inside = url.origin === origin && !url.pathname.startsWith('//') && (url.pathname === base || url.pathname.startsWith(`${base}/`));
   return inside ? url.pathname + url.search : home;
 }
 
@@ -76,7 +77,23 @@ export function browserOf(agent) {
   return [browser ?? 'A browser', system].filter(Boolean).join(' on ');
 }
 
-const sourceOf = (request) => request.headers.get('CF-Connecting-IP');
+/**
+ * The network a request came from, as the limits count it: an IPv4 address, or
+ * the first 64 bits of an IPv6 one, since a single customer holds all the
+ * addresses under them.
+ */
+export function networkOf(address) {
+  if (!address?.includes(':')) return address || null;
+  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(address);
+  if (mapped) return mapped[1];
+  const [head, tail] = address.split('::');
+  const left = head ? head.split(':') : [];
+  const right = tail ? tail.split(':') : [];
+  const all = tail === undefined ? left : [...left, ...new Array(Math.max(0, 8 - left.length - right.length)).fill('0'), ...right];
+  return `${all.slice(0, 4).map((g) => parseInt(g, 16).toString(16)).join(':')}::/64`;
+}
+
+const sourceOf = (request) => networkOf(request.headers.get('CF-Connecting-IP'));
 
 export function accountRoutes({ base }, { mail, leaked = leakCount(), requireFactor = false } = {}) {
   const at = { login: `${base}/login`, logout: `${base}/logout`, forgot: `${base}/forgot`, reset: `${base}/reset/`, account: `${base}/account` };

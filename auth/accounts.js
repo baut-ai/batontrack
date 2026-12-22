@@ -59,11 +59,17 @@ export async function signIn(db, { email, password, source = null, userAgent = n
     WHERE lower(p.email) = ? AND p.type = 'human' AND p.disabled_at IS NULL`).bind(address).first();
   if (!(await verifyPassword(password, row?.hash ?? null))) return { refused: 'credentials' };
   const pending = Boolean(row.confirmed_at);
-  const { token, statement } = await newSession(db, { participant: row.id, pending, userAgent, now });
-  const batch = [statement, turn(db, id, pending ? 'password_passed' : 'sign_in', row.id)];
+  const { token, hash, statement } = await newSession(db, {
+    participant: row.id, pending, userAgent, now, holds: { sql: 'SELECT 1 FROM passwords WHERE participant = ? AND hash = ?', params: [row.id, row.hash] },
+  });
+  const batch = [
+    statement,
+    db.prepare('UPDATE auth_events SET kind = ?, participant = ? WHERE id = ? AND EXISTS (SELECT 1 FROM sessions WHERE hash = ?)').bind(pending ? 'password_passed' : 'sign_in', row.id, id, hash),
+  ];
   // The hash read is named, so a password changed meanwhile is not put back.
   if (needsRehash(row.hash)) batch.push(db.prepare('UPDATE passwords SET hash = ? WHERE participant = ? AND hash = ?').bind(await hashPassword(password), row.id, row.hash));
-  await db.batch(batch);
+  const [opened] = await db.batch(batch);
+  if (!opened.meta.changes) return { refused: 'credentials' };
   return { token, pending, participant: row.id };
 }
 

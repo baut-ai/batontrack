@@ -35,13 +35,14 @@ export async function team({ mail = true, accounts = {}, env: extra = {} } = {})
   });
   const env = { PUBLIC_ORIGIN: ORIGIN, DB: db, ...extra };
   const ctx = { waitUntil: (p) => waiting.push(p) };
+  const send = (request) => w.fetch(request, env, ctx);
   const get = (path, cookie, headers = {}) => w.fetch(new Request(`${ORIGIN}${path}`, { headers: { ...(cookie ? { Cookie: cookie } : {}), ...headers } }), env, ctx);
   const post = (path, form, cookie, headers = {}) => w.fetch(new Request(`${ORIGIN}${path}`, {
     method: 'POST', body: new URLSearchParams(form), headers: { Origin: ORIGIN, 'CF-Connecting-IP': '192.0.2.1', ...(cookie ? { Cookie: cookie } : {}), ...headers },
   }), env, ctx);
   const enter = async (over = {}) => cookieOf(await post('/t/login', { email: 'ada@example.test', password: PASSWORD, next: '/t', ...over }));
   const settle = () => Promise.all(waiting.splice(0));
-  return { db, get, post, enter, sent, settle };
+  return { db, send, get, post, enter, sent, settle };
 }
 
 export const cookieOf = (res) => res.headers.get('set-cookie')?.split(';')[0] ?? null;

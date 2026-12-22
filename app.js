@@ -121,6 +121,16 @@ function withRenewal(response, person) {
 }
 
 /**
+ * The request with its body read whole. A body may arrive as slowly as its
+ * sender likes, so it is read before anyone asks who sent it: a request held
+ * open must not act on a sign-in that has ended since.
+ */
+async function received(request) {
+  if (request.method === 'GET' || request.method === 'HEAD' || !request.body) return request;
+  return new Request(request.url, { method: request.method, headers: request.headers, body: await request.arrayBuffer() });
+}
+
+/**
  * The OAuth provider's default handler: the authorize page at its path; any
  * other path to `pages(request, env, { deps, verify })` when the instance
  * serves the tracker's pages, else 404. depsFor(env) answers { tracker,
@@ -130,10 +140,11 @@ function withRenewal(response, person) {
  * on the authorize page too, sent to its login page.
  */
 export const authorizeHandler = (paths, depsFor, { fetcher, pages, accounts } = {}) => ({
-  fetch: async (request, env, ctx) => {
-    const url = new URL(request.url);
+  fetch: async (incoming, env, ctx) => {
+    const url = new URL(incoming.url);
     const path = url.pathname;
     if (path !== paths.authorize && typeof pages !== 'function') return json({ error: 'not found' }, 404);
+    const request = await received(incoming);
     const deps = depsFor(env);
     const server = serverOf(deps.tracker.policy);
     const access = (req, e) => actorFromAccess(req, e, { identity: deps.identity, signIn: server.signIn, ...(fetcher ? { fetcher } : {}) });

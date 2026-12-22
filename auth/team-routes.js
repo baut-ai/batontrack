@@ -94,6 +94,8 @@ export function teamRoutes({ base, mailer, refused, noticeMail }) {
       return made ? passLink(call, made) : team(call, { status: 422, notice: bad('Nobody enabled has that id.') });
     }
     if (verb === 'factor') {
+      // One's own goes off on the account page, for the password and a code.
+      if (id === me.id) return team(call, { status: 422, notice: bad('Your own second factor is on your account page.') });
       if (!(await dropFactor(env.DB, { participant: id, by: me.id, now }))) return team(call, { status: 422, notice: bad('They have no second factor.') });
       await endClients(env, id);
       await noticeMail(call, id, 'factor_reset');
@@ -106,7 +108,7 @@ export function teamRoutes({ base, mailer, refused, noticeMail }) {
       if (err instanceof CliError) return team(call, { status: 422, notice: bad(err.message) });
       throw err;
     }
-    if (verb === 'disable') await endClients(env, id);
+    if (verb !== 'level') await endClients(env, id);
     return goTo(`${at.team}?notice=saved`);
   }
 

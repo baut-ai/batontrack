@@ -16,7 +16,7 @@ import { plan, readState } from '../bin/participants.js';
 import { addressOf, authEvent, passwordStatements } from './accounts.js';
 import { newLink } from './links.js';
 import { sha256Hex } from './participants.js';
-import { endSessions, minutesFrom, newToken } from './sessions.js';
+import { minutesFrom, newToken } from './sessions.js';
 
 export const LEVELS = Object.freeze(['owner', 'member', 'viewer']);
 export const INVITE = Object.freeze({ days: 7, daysMax: 90, uses: 1, usesMax: 100 });
@@ -105,8 +105,10 @@ const added = (db, { id, by, level, now }) =>
 /**
  * Takes an invitation: the person it makes, { id }, or { problem }, or
  * { gone: true } when it no longer stands. The use, the person and the
- * password are one batch: the person is written only while the invitation
- * stands, and everything after needs the person.
+ * password are one batch, and the first statement fails, taking the rest
+ * with it, unless the invitation stands: the level it reads is then null. It
+ * must not merely write nothing, or the password after it could be set on
+ * someone who took the same id meanwhile.
  */
 export async function acceptInvite(db, invite, { name, email, password, identity, now }) {
   const address = invite.email ?? addressOf(email);
@@ -118,7 +120,7 @@ export async function acceptInvite(db, invite, { name, email, password, identity
   try {
     await db.batch([
       db.prepare(`INSERT INTO participants (id, type, level, name, email, created_by, created_at, email_verified_at)
-        SELECT ?, 'human', i.level, ?, ?, i.created_by, ?, ? FROM invites i WHERE i.id = ? AND ${STANDS}`).bind(id, nameOf(name), address, now, invite.email ? now : null, invite.id, now),
+        VALUES (?, 'human', (SELECT i.level FROM invites i WHERE i.id = ? AND ${STANDS}), ?, ?, ?, ?, ?)`).bind(id, invite.id, now, nameOf(name), address, by, now, invite.email ? now : null),
       added(db, { id, by, level: invite.level, now }),
       db.prepare('UPDATE invites SET uses = uses + 1 WHERE id = ?').bind(invite.id),
       ...(await passwordStatements(db, { participant: id, password, now })),
@@ -132,6 +134,9 @@ export async function acceptInvite(db, invite, { name, email, password, identity
   return { id };
 }
 
+/** That a participant is an enabled owner, for a statement that acts as one. */
+const OWNER = "EXISTS (SELECT 1 FROM participants o WHERE o.id = ? AND o.level = 'owner' AND o.disabled_at IS NULL)";
+
 /** Adds a person by hand: { id, name, email, token }, the token of the link that sets their password, or { problem }. */
 export async function addPerson(db, { by, name, email, level, identity, now }) {
   const address = addressOf(email);
@@ -141,7 +146,8 @@ export async function addPerson(db, { by, name, email, level, identity, now }) {
   const id = await freeId({ name: nameOf(name), email: address }, taker(db, identity));
   const { token, statement } = await newLink(db, { participant: id, purpose: 'set_password', email: address, now });
   await db.batch([
-    db.prepare("INSERT INTO participants (id, type, level, name, email, created_by, created_at) VALUES (?, 'human', ?, ?, ?, ?, ?)").bind(id, level, nameOf(name), address, by, now),
+    // Fails, as acceptInvite's does, unless the one adding is an owner still.
+    db.prepare(`INSERT INTO participants (id, type, level, name, email, created_by, created_at) VALUES (?, 'human', (SELECT ? WHERE ${OWNER}), ?, ?, ?, ?)`).bind(id, level, by, nameOf(name), address, by, now),
     added(db, { id, by, level, now }),
     statement,
   ]);
@@ -151,7 +157,7 @@ export async function addPerson(db, { by, name, email, level, identity, now }) {
 /** A new link that sets a person's password, the earlier ones spent: { name, email, purpose, token }, or null for nobody enabled. */
 export async function passwordLink(db, { participant, by, now }) {
   const person = await db.prepare(`SELECT p.name, p.email, w.set_at FROM participants p LEFT JOIN passwords w ON w.participant = p.id
-    WHERE p.id = ? AND p.type = 'human' AND p.disabled_at IS NULL`).bind(participant).first();
+    WHERE p.id = ? AND p.type = 'human' AND p.disabled_at IS NULL AND ${OWNER}`).bind(participant, by).first();
   if (!person) return null;
   const purpose = person.set_at ? 'reset_password' : 'set_password';
   const { token, statement } = await newLink(db, { participant, purpose, email: person.email, now });
@@ -166,18 +172,13 @@ export async function passwordLink(db, { participant, by, now }) {
 /**
  * An owner's change to a person: verb 'level' (with value), 'disable' or
  * 'enable', by the CLI's plan, whose CliError says why not. Someone disabled
- * is signed out for good: their sessions and links do not come back with them.
+ * is signed out for good: the plan ends their sessions and links, which do not
+ * come back with them.
  */
 export async function changePerson(db, { verb, id, value, by, now }) {
   const [participants, tokens] = await Promise.all(readState().map(async (sql) => (await db.prepare(sql).all()).results));
   const { sql } = plan({ verb, id, value }, { participants, tokens }, { now, by });
-  await db.batch([
-    ...sql.map((text) => db.prepare(text)),
-    ...(verb === 'disable' ? [
-      endSessions(db, id, now),
-      db.prepare('UPDATE auth_tokens SET used_at = ? WHERE participant = ? AND used_at IS NULL').bind(now, id),
-    ] : []),
-  ]);
+  await db.batch(sql.map((text) => db.prepare(text)));
 }
 
 /** Everyone, for the team page: people first, then agents; the disabled last. */

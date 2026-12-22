@@ -144,6 +144,8 @@ test('an owner resets a lost second factor, which signs the person out', async (
   const token = await tokenIn(await get('/t/team', cy));
   const reset = (id) => post('/t/team/person', { token, id, do: 'factor' }, cy);
   assert.equal((await reset('nobody')).status, 422);
+  await db.prepare("INSERT INTO mfa_totp (participant, secret, created_at, confirmed_at) VALUES ('cy', 'x', 'x', 'x')").run();
+  assert.equal((await reset('cy')).status, 422, 'not her own, without a password and a code');
   assert.equal(where(await reset('ada')), '/t/team?notice=saved');
   assert.equal((await get('/t/board', ada)).status, 303);
   assert.equal((await get('/t/board', await enter())).status, 200);

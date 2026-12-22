@@ -116,7 +116,8 @@ test('level, caption, disable and enable each write the change and its event in 
     ['level', 'member', 'viewer'], ['caption', null, 'Designer'], ['caption', 'Designer', null], ['disable', null, NOW], ['enable', NOW, null],
   ]);
   const change = h.sent.filter((s) => !s.startsWith('SELECT'));
-  assert.ok(change.slice(-4).every((s) => s.split(';\n').length === 2 && s.startsWith('INSERT INTO participant_events')), 'the event first, then the change, one command');
+  assert.ok(change.slice(-4).every((s) => s.startsWith('INSERT INTO participant_events')), 'the event first, then the change, one command');
+  assert.deepEqual(change.slice(-4).map((s) => s.split(';\n').length), [2, 2, 4, 2], "a person's disable ends their sessions and links in the same command");
 });
 
 test('token issue prints a 40-character token once and stores its SHA-256; revoke by prefix or label holds at once; no hash is printed whole', async () => {
@@ -237,4 +238,14 @@ test('invite: made, listed, taken once, ended; the page\'s rules hold here too',
   await assert.rejects(h.cli('invite create --as ada --level owner --url https://team.test'), /by address/);
   await assert.rejects(h.cli('invite create --as ada --level member --email cy@example.test --url https://team.test'), /another participant/);
   await assert.rejects(h.cli('invite create --as ada --level member --uses x --url https://team.test'), /times/);
+});
+
+test('a person disabled here is signed out for good: an enable brings back no session and no link', async () => {
+  const h = await seeded();
+  h.db.db.exec("INSERT INTO sessions (hash, participant, created_at, seen_at, expires_at) VALUES ('s', 'cy', 'x', 'x', '2999'), ('o', 'ada', 'x', 'x', '2999')");
+  h.db.db.exec("INSERT INTO auth_tokens (hash, participant, purpose, email, created_at, expires_at) VALUES ('l', 'cy', 'set_password', 'cy@example.test', 'x', '2999')");
+  assert.match((await h.cli('participant disable cy --as ada'))[0], /disabled and signed out/);
+  await h.cli('participant enable cy --as ada');
+  assert.deepEqual(h.rows('SELECT hash FROM sessions WHERE revoked_at IS NULL').map((r) => r.hash), ['o']);
+  assert.equal(h.rows('SELECT * FROM auth_tokens WHERE used_at IS NULL').length, 0);
 });
