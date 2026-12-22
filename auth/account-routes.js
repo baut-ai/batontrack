@@ -251,6 +251,10 @@ export function accountRoutes({ base }, { mail, leaked = leakCount(), requireFac
     if (!route.person) return handler(call);
     call.me = await who();
     if (!call.me) return goTo(at.login);
+    // Someone Access signs in whom an instance's own identity knows may have no row, and an account hangs on one.
+    if (!call.me.session && !(await env.DB.prepare('SELECT id FROM participants WHERE id = ?').bind(call.me.id).first())) {
+      return text(403, 'You have no account here yet: there is no participant with your id. An owner adds one.');
+    }
     if (!route.owing && (await owes(call.me))) return goTo(`${at.account}/factor`);
     if (route.owner && (await identity.actor(call.me.id))?.level !== 'owner') return text(403, 'Only an owner manages the team.');
     if (request.method === 'POST') {

@@ -224,6 +224,16 @@ test('Access signs in beside the sessions while the deployment has it, and its p
   assert.ok(mine);
   assert.match(await (await get('/t/account', cy)).text(), /Current password/);
   assert.match(await (await get('/t/board', mine)).text(), /Cy &middot; member/);
+  // An identity of the instance's own may know someone who has no row: the board is theirs, an account not yet.
+  const boss = { id: 'boss', type: 'human', level: 'owner', name: 'Boss' };
+  const own = await team({ env: { ACCESS_TEAM_DOMAIN: 'accounts.access.test', ACCESS_AUD: 'aud' }, identity: () => ({ bearer: async () => null, access: async () => boss, actors: () => [boss], actor: () => boss }) });
+  const by = `CF_Authorization=${await assertion('boss@example.test')}`;
+  assert.equal((await own.get('/t/board', by)).status, 200);
+  for (const path of ['/t/account', '/t/account/factor', '/t/team']) {
+    const res = await own.get(path, by);
+    assert.equal(res.status, 403, path);
+    assert.match(await res.text(), /no account here yet/);
+  }
 });
 
 test('a session is no way into an agent: an id the instance\'s identity knows as one gets no pages', async () => {
