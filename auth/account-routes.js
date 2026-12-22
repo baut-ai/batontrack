@@ -16,8 +16,9 @@
  * accountRoutes(paths, { mail, leaked }) answers handle(request, env, ctx,
  * { server, who, now }), a Response or null for a path that is not one of
  * these. who() answers the person signed in ({ id, credential, session }) or
- * null; mail(env), when given, a function that sends
- * { kind, to, name, url, minutes }.
+ * null; mail(env), when given, a function that sends a message of mail.js.
+ * A mailed link is under the deployment's PUBLIC_ORIGIN, never the address
+ * the request names.
  */
 import { renderAccount, renderDeadLink, renderForgot, renderLogin, renderSetPassword } from '../ui/account.js';
 import { formatTime } from '../ui/host.js';
@@ -93,6 +94,19 @@ export function accountRoutes({ base }, { mail, leaked = leakCount() } = {}) {
   const forgotOf = (env) => (mailer(env) ? at.forgot : null);
   const field = (form, name) => String(form.get(name) ?? '');
 
+  /** Sends after the answer; a mail that fails is logged, not told. `make` answers the message, or null for none. */
+  async function sendLater({ env, ctx, server }, make) {
+    const send = mailer(env);
+    if (!send) return;
+    const work = (async () => {
+      const message = await make();
+      if (message) await send({ server, ...message });
+    })().catch((err) => console.error(`a mail was not sent: ${err?.code ?? ''} ${err?.message ?? err}`));
+    if (typeof ctx?.waitUntil === 'function') ctx.waitUntil(work);
+    else await work;
+  }
+  const changedMail = (env, person) => async () => ({ kind: 'password_changed', to: person.email, name: person.name, url: `${env.PUBLIC_ORIGIN}${at.forgot}` });
+
   /** Why the form's new password is refused, as a notice, or null. */
   async function refused(form, person) {
     if (field(form, 'password') !== field(form, 'again')) return bad(PROBLEMS.again);
@@ -116,23 +130,22 @@ export function accountRoutes({ base }, { mail, leaked = leakCount() } = {}) {
     return goTo(next, sessionCookie(got.token, { pending: got.pending }));
   }
 
-  async function forgot({ request, env, ctx, url, server, now }) {
-    const send = mailer(env);
-    if (!send) return text(404, 'not found');
+  async function forgot(call) {
+    const { request, env, server, now } = call;
+    if (!mailer(env)) return text(404, 'not found');
     const props = { server, action: at.forgot, login: at.login, minutes: LINK_MINUTES.reset_password };
     if (request.method === 'GET') return page(renderForgot(props));
     const email = field(await formOf(request), 'email').slice(0, 254);
     // After the answer: how long it takes would say whether the address is known.
-    const work = (async () => {
+    await sendLater(call, async () => {
       const asked = await askReset(env.DB, { email, source: sourceOf(request), now });
-      if (asked) await send({ kind: 'reset_password', to: asked.participant.email, name: asked.participant.name, url: `${url.origin}${at.reset}${asked.token}`, minutes: LINK_MINUTES.reset_password });
-    })().catch((err) => console.error(`the reset mail was not sent: ${err?.message ?? err}`));
-    if (typeof ctx?.waitUntil === 'function') ctx.waitUntil(work);
-    else await work;
+      return asked && { kind: 'reset_password', to: asked.participant.email, name: asked.participant.name, url: `${env.PUBLIC_ORIGIN}${at.reset}${asked.token}`, minutes: LINK_MINUTES.reset_password };
+    });
     return page(renderForgot({ ...props, sent: true }));
   }
 
-  async function reset({ request, env, url, server, now }) {
+  async function reset(call) {
+    const { request, env, url, server, now } = call;
     const link = await readLink(env.DB, url.pathname.slice(at.reset.length), now);
     const dead = () => page(renderDeadLink({ server, forgot: forgotOf(env), login: at.login }), 410);
     if (!link) return dead();
@@ -142,6 +155,7 @@ export function accountRoutes({ base }, { mail, leaked = leakCount() } = {}) {
     const notice = await refused(form, link.participant);
     if (notice) return show(422, notice);
     if (!(await spendLink(env.DB, link, { password: field(form, 'password'), now }))) return dead();
+    if (link.purpose === 'reset_password') await sendLater(call, changedMail(env, link.participant));
     return goTo(`${at.login}?notice=saved`, clearedCookie());
   }
 
@@ -166,6 +180,7 @@ export function accountRoutes({ base }, { mail, leaked = leakCount() } = {}) {
     const notice = await refused(form, person);
     if (notice) return account(call, { status: 422, notice });
     await setPassword(env.DB, { participant: me.id, password: field(form, 'password'), kind: person.set_at ? 'password_changed' : 'password_set', keep: me.session, now });
+    await sendLater(call, changedMail(env, person));
     return goTo(`${at.account}?notice=changed`);
   }
 

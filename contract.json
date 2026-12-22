@@ -1072,6 +1072,7 @@
       "LoginError",
       "actorFromAccess",
       "createWorker",
+      "emailSender",
       "entrypoint",
       "ownerMethods",
       "pathsOf",

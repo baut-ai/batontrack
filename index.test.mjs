@@ -48,7 +48,7 @@ const POLICY_NAMES = [
 ];
 
 const MCP_NAMES = ['TOOL_DEFS', 'PROTOCOL_VERSION', 'PROTOCOL_VERSIONS', 'handleMcp', 'negotiate', 'toolsFor', 'TOOL_NAMES', 'allowedTools', 'unknownToolText'];
-const WORKER_NAMES = ['createWorker', 'entrypoint', 'ownerMethods', 'rpcAnswer', 'pathsOf', 'LoginError', 'actorFromAccess'];
+const WORKER_NAMES = ['createWorker', 'emailSender', 'entrypoint', 'ownerMethods', 'rpcAnswer', 'pathsOf', 'LoginError', 'actorFromAccess'];
 
 const own = {
   ...refusal, ...vocab, ...keys, ...waiver, ...registry, ...toolSets, ...shapes, ...mentions, ...issues, ...views,
