@@ -19,11 +19,11 @@ function stateOf(p) {
 const act = (base, csrf, id, verb, text, kind = "") =>
   '<form method="post" action="' + escapeHtml(base + "/team/person") + '">' + csrf + hidden("id", id) + hidden("do", verb) + button(text, kind) + "</form>";
 
-function manage(p, { base, csrf }) {
+function manage(p, { base, csrf, me }) {
   if (p.disabled_at) return act(base, csrf, p.id, "enable", "Enable");
   const change = p.type === "human"
     ? form(base + "/team/person", csrf + hidden("id", p.id) + hidden("do", "level") + level("level", p.level) + '<div class="btnrow">' + button("Save the level", "") + "</div>") : "";
-  return change + '<div class="btnrow">' + (p.type === "human" ? act(base, csrf, p.id, "link", p.has_password ? "Send a reset link" : "Send the password link again") : "") + act(base, csrf, p.id, "disable", "Disable", "danger") + "</div>";
+  return change + '<div class="btnrow">' + (p.type === "human" ? act(base, csrf, p.id, "link", p.has_password ? "Send a reset link" : "Send the password link again") : "") + (p.has_factor && p.id !== me ? act(base, csrf, p.id, "factor", "Reset two-factor") : "") + act(base, csrf, p.id, "disable", "Disable", "danger") + "</div>";
 }
 
 const personRow = (p, props) =>

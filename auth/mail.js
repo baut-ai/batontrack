@@ -11,6 +11,9 @@
  *   invited           an owner made an invitation for the address: the link to join
  *   password_changed  the password changed; url is where to ask for a reset
  *
+ *   factor_on, factor_off, factor_reset  the second factor changed, by the
+ *                     person or (reset) an owner; url is the account page
+ *
  * `texts` replaces a kind's words: { <kind>: (message) => ({ subject, lines,
  * action }) }, `lines` the paragraphs before the link and `action` the
  * link's text. The values of a message are escaped here, never there.
@@ -40,6 +43,21 @@ export const TEXTS = Object.freeze({
     subject: `Your password for ${m.server} was changed`,
     lines: [`Your password for ${m.server} was just changed, and your other sessions were ended.`, 'If that was not you, reset it now and tell an owner of the tracker.'],
     action: 'Reset the password',
+  }),
+  factor_on: (m) => ({
+    subject: `Two-factor sign-in is on for ${m.server}`,
+    lines: [`Signing in to ${m.server} now asks for a code from your authenticator app.`, 'If that was not you, change your password now and tell an owner of the tracker.'],
+    action: 'Open your account',
+  }),
+  factor_off: (m) => ({
+    subject: `Two-factor sign-in is off for ${m.server}`,
+    lines: [`Signing in to ${m.server} no longer asks for a code.`, 'If that was not you, change your password now and tell an owner of the tracker.'],
+    action: 'Open your account',
+  }),
+  factor_reset: (m) => ({
+    subject: `Your second factor for ${m.server} was reset`,
+    lines: [`An owner of ${m.server} reset your second factor and signed you out. Sign in with your password and set it up again.`, 'If you did not ask for that, tell an owner of the tracker.'],
+    action: 'Open your account',
   }),
 });
 

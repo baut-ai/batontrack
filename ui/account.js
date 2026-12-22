@@ -73,7 +73,7 @@ const sessionRow = (s) =>
  * The account. person { name, email, level }; `hasPassword` false offers to
  * set the first one; `sessions` [{ agent, created, seen, current }].
  */
-export function renderAccount({ server, base, person, token, hasPassword, sessions, min, notice }) {
+export function renderAccount({ server, base, person, token, hasPassword, factor, sessions, min, notice }) {
   const csrf = hidden("token", token);
   const others = sessions.filter((s) => !s.current).length;
   return renderAccountShell({
@@ -86,6 +86,7 @@ export function renderAccount({ server, base, person, token, hasPassword, sessio
         (hasPassword ? field("Current password", "current", 'type="password" autocomplete="current-password" required') : "<p>You have no password here yet.</p>") +
         field("New password", "password", newPassword(min), "At least " + min + " characters. Saving it signs you out everywhere else.") +
         field("The same again", "again", newPassword(min)) + '<div class="btnrow">' + button(hasPassword ? "Change the password" : "Set the password") + "</div>") + "</section>" +
+      '<section class="side"><h2 class="section-label">Two-factor sign-in</h2><p>' + (factor ? "On. " : "Off. ") + '<a href="' + escapeHtml(base + "/account/factor") + '">' + (factor ? "Recovery codes and more" : "Set it up") + "</a></p></section>" +
       '<section class="side"><h2 class="section-label">Signed in <span class="count">' + sessions.length + "</span></h2>" +
       (sessions.length ? '<div class="table-wrap"><table class="list"><thead><tr><th>Browser</th><th>Since</th><th>Last used</th></tr></thead><tbody>' + sessions.map(sessionRow).join("") + "</tbody></table></div>" : '<p class="empty">No session of this tracker\'s own.</p>') +
       '<div class="btnrow account-ends">' + (others ? '<form method="post" action="' + escapeHtml(base + "/account/sessions") + '">' + csrf + button("Sign out everywhere else", "danger") + "</form>" : "") +

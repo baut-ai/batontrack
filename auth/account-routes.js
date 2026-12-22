@@ -8,16 +8,20 @@
  *   GET, POST <base>/reset/<secret>    set a password from a mailed link
  *   GET       <base>/account           the person, their password, their sessions
  *   POST      <base>/account/password, <base>/account/sessions
- * and the team page and invitations (team-routes.js).
+ *
+ * the second factor (factor-routes.js), and the team page and invitations (team-routes.js).
  *
  * Every post must come from this origin; one of a person signed in carries
  * the form token too (csrf.js). No page may be cached, framed or run a
  * script.
  *
- * accountRoutes(paths, { mail, leaked }) answers handle(request, env, ctx,
+ * accountRoutes(paths, { mail, leaked, requireFactor }) answers handle(request, env, ctx,
  * { server, identity, who, now }), a Response or null for a path that is not one of
- * these. who() answers the person signed in ({ id, credential, session }) or
+ * these. who() answers the person signed in ({ id, credential, session, factor }) or
  * null; mail(env), when given, a function that sends a message of mail.js.
+ * requireFactor is true for everyone, or a list of levels: a person of one
+ * who signed in here without a second factor gets the page to set it up and
+ * nothing else. Access is left to its own rules.
  * A mailed link is under the deployment's PUBLIC_ORIGIN, never the address
  * the request names.
  */
@@ -25,6 +29,7 @@ import { renderAccount, renderDeadLink, renderForgot, renderLogin, renderSetPass
 import { formatTime } from '../ui/host.js';
 import { LIMITS, checkPassword, setPassword, signIn } from './accounts.js';
 import { formToken, formTokenValid, sameOrigin } from './csrf.js';
+import { factorRoutes } from './factor-routes.js';
 import { bad, field, formOf, goTo, page, text } from './http.js';
 import { LINK_MINUTES, askReset, readLink, spendLink } from './links.js';
 import { PASSWORD_MIN, leakCount, passwordProblem } from './passwords.js';
@@ -71,9 +76,11 @@ export function browserOf(agent) {
 
 const sourceOf = (request) => request.headers.get('CF-Connecting-IP');
 
-export function accountRoutes({ base }, { mail, leaked = leakCount() } = {}) {
+export function accountRoutes({ base }, { mail, leaked = leakCount(), requireFactor = false } = {}) {
   const at = { login: `${base}/login`, logout: `${base}/logout`, forgot: `${base}/forgot`, reset: `${base}/reset/`, account: `${base}/account` };
   const mailer = (env) => (typeof mail === 'function' ? mail(env) : null);
+  const requires = (level) => (Array.isArray(requireFactor) ? requireFactor.includes(level) : Boolean(requireFactor));
+  const nextOf = (value, url) => nextPath(value, url.origin, base);
   const forgotOf = (env) => (mailer(env) ? at.forgot : null);
 
   /** Sends after the answer; a mail that fails is logged, not told. `make` answers the message, or null for none. */
@@ -88,6 +95,12 @@ export function accountRoutes({ base }, { mail, leaked = leakCount() } = {}) {
     else await work;
   }
   const changedMail = (env, person) => async () => ({ kind: 'password_changed', to: person.email, name: person.name, url: `${env.PUBLIC_ORIGIN}${at.forgot}` });
+
+  /** Tells a person of a change to their second factor. */
+  const noticeMail = (call, participant, kind) => sendLater(call, async () => {
+    const person = await call.env.DB.prepare('SELECT name, email FROM participants WHERE id = ?').bind(participant).first();
+    return person && { kind, to: person.email, name: person.name, url: `${call.env.PUBLIC_ORIGIN}${at.account}` };
+  });
 
   /** Why the form's new password is refused, as a notice, or null. */
   async function refused(form, person) {
@@ -109,7 +122,7 @@ export function accountRoutes({ base }, { mail, leaked = leakCount() } = {}) {
     if (got.refused === 'limited') return show(429, { next, email, notice: TOO_MANY });
     if (got.refused) return show(401, { next, email, notice: bad('That address and password do not match.') });
     await endSession(env.DB, sessionToken(request), now);
-    return goTo(next, sessionCookie(got.token, { pending: got.pending }));
+    return goTo(got.pending ? `${at.login}/code?next=${encodeURIComponent(next)}` : next, sessionCookie(got.token, { pending: got.pending }));
   }
 
   async function forgot(call) {
@@ -144,11 +157,11 @@ export function accountRoutes({ base }, { mail, leaked = leakCount() } = {}) {
   /** The account page of the person signed in. */
   async function account({ env, server, me, now }, { status = 200, notice = null } = {}) {
     const [{ results: [person] }, { results: rows }] = await env.DB.batch([
-      env.DB.prepare('SELECT p.name, p.email, p.level, w.set_at FROM participants p LEFT JOIN passwords w ON w.participant = p.id WHERE p.id = ?').bind(me.id),
+      env.DB.prepare('SELECT p.name, p.email, p.level, w.set_at, m.confirmed_at FROM participants p LEFT JOIN passwords w ON w.participant = p.id LEFT JOIN mfa_totp m ON m.participant = p.id WHERE p.id = ?').bind(me.id),
       env.DB.prepare('SELECT hash, user_agent, created_at, seen_at FROM sessions WHERE participant = ? AND pending = 0 AND revoked_at IS NULL AND expires_at > ? ORDER BY seen_at DESC, created_at DESC').bind(me.id, now),
     ]);
     const sessions = rows.map((s) => ({ agent: browserOf(s.user_agent), created: formatTime(s.created_at), seen: formatTime(s.seen_at), current: s.hash === me.session }));
-    return page(renderAccount({ server, base, person, token: await formToken(me.credential), hasPassword: Boolean(person.set_at), sessions, min: PASSWORD_MIN, notice }), status);
+    return page(renderAccount({ server, base, person, token: await formToken(me.credential), hasPassword: Boolean(person.set_at), factor: Boolean(person.confirmed_at), sessions, min: PASSWORD_MIN, notice }), status);
   }
 
   async function changePassword(call) {
@@ -176,24 +189,27 @@ export function accountRoutes({ base }, { mail, leaked = leakCount() } = {}) {
     return goTo(`${at.account}?notice=ended`);
   }
 
-  const teamOf = teamRoutes({ base, mailer, refused });
+  const teamOf = teamRoutes({ base, mailer, refused, noticeMail });
+  const factorOf = factorRoutes({ base, requires, nextOf, noticeMail });
 
-  // path -> { GET, POST, person: it needs someone signed in, owner: and an owner }
+  // path -> { GET, POST, person: it needs someone signed in, owner: and an owner, owing: open to one who owes a second factor }
   const routeOf = (path) => {
     if (path === at.login) return { GET: login, POST: login };
     if (path === at.forgot) return { GET: forgot, POST: forgot };
     if (path.startsWith(at.reset)) return { GET: reset, POST: reset };
-    if (path === at.logout) return { POST: logout, person: true };
+    if (path === at.logout) return { POST: logout, person: true, owing: true };
     if (path === at.account) return { GET: (c) => account(c, { notice: NOTICES[c.url.searchParams.get('notice')] ?? null }), person: true };
     if (path === `${at.account}/password`) return { POST: changePassword, person: true };
     if (path === `${at.account}/sessions`) return { POST: endOthers, person: true };
-    return teamOf(path);
+    return factorOf(path) ?? teamOf(path);
   };
 
   return async function handle(request, env, ctx, { server, identity, who, now }) {
     const url = new URL(request.url);
     const route = routeOf(url.pathname);
-    if (!route) return null;
+    /** The person signed in here owes the second factor their level asks for. */
+    const owes = async (me) => Boolean(requireFactor && me?.session && !me.factor && requires((await identity.actor(me.id))?.level));
+    if (!route) return (await owes(await who())) ? goTo(`${at.account}/factor`) : null;
     const handler = route[request.method];
     if (!handler) return text(405, 'method not allowed');
     if (request.method === 'POST' && !sameOrigin(request)) return text(403, 'The form came from another site.');
@@ -201,6 +217,7 @@ export function accountRoutes({ base }, { mail, leaked = leakCount() } = {}) {
     if (!route.person) return handler(call);
     call.me = await who();
     if (!call.me) return goTo(at.login);
+    if (!route.owing && (await owes(call.me))) return goTo(`${at.account}/factor`);
     if (route.owner && (await identity.actor(call.me.id))?.level !== 'owner') return text(403, 'Only an owner manages the team.');
     if (request.method === 'POST') {
       call.form = await formOf(request);

@@ -94,7 +94,7 @@ export const grantHandler = (depsFor) => ({
 
 /**
  * Who a request to a tracker with accounts is from: { id, credential,
- * session, renewed } of a session, else of Access while the deployment still
+ * session, factor, renewed } of a session, else of Access while the deployment still
  * has it, or null. `credential` is the secret the browser carries, which its
  * forms are bound to; `session` the session's hash, null for Access. A
  * session that owes its second factor is nobody.
@@ -102,10 +102,10 @@ export const grantHandler = (depsFor) => ({
 export async function personOf(request, env, { access, now }) {
   const token = sessionToken(request);
   const session = token ? await readSession(env.DB, token, now) : null;
-  if (session && !session.pending) return { id: session.participant.id, credential: token, session: session.hash, renewed: session.renewed };
+  if (session && !session.pending) return { id: session.participant.id, credential: token, session: session.hash, factor: session.factor, renewed: session.renewed };
   if (!env.ACCESS_TEAM_DOMAIN || !accessAssertion(request)) return null;
   try {
-    return { id: await access(request, env), credential: accessAssertion(request), session: null, renewed: false };
+    return { id: await access(request, env), credential: accessAssertion(request), session: null, factor: false, renewed: false };
   } catch (err) {
     if (err instanceof LoginError) return null;
     throw err;
