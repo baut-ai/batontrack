@@ -112,7 +112,8 @@ function pagesHandler({ handleUi, ui }, basePath, account) {
       if (err instanceof LoginError) return new Response(err.message, { status: err.status, headers: { 'content-type': 'text/plain; charset=utf-8' } });
       throw err;
     }
-    if (!person) return new Response('not a participant', { status: 403 });
+    // A session names a row; an instance's own identity may know that id as an agent or a service.
+    if (person?.type !== 'human') return new Response('not a participant', { status: 403 });
     const host = isFn(ui) ? ui(env) : (ui ?? {});
     const viewer = { actor: person.id, level: person.level, owner: person.level !== 'viewer', ...(account ? { email: person.name, account } : {}) };
     const nav = account && person.level === 'owner' ? [...(host.chrome?.nav ?? []), { id: 'team', path: '/team', title: 'Team' }] : host.chrome?.nav;
