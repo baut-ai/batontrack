@@ -44,8 +44,8 @@
  *                address and a password, for the participants of env.DB, and
  *                its pages under basePath (/login, /account, ...); needs
  *                pages. Access, while ACCESS_TEAM_DOMAIN is set, signs in
- *                beside it. mail: (env) => a function that sends { kind, to,
- *                name, url, minutes }, or null; without it nobody resets a
+ *                beside it. mail: (env) => a function that sends a message, or
+ *                null (emailSender, auth/mail.js); without it nobody resets a
  *                password by mail. leaked: (password) => how often a public
  *                leak holds it; Have I Been Pwned's list by default
  *   -> { fetch(request, env, ctx), depsOf(env), handlers: { api, default } }
@@ -62,6 +62,8 @@ import { LoginError } from './auth/access.js';
 import { PROTOCOL_VERSIONS } from './routes/mcp.js';
 import { participantsIdentity } from './auth/participants.js';
 import { accountRoutes } from './auth/account-routes.js';
+
+export { emailSender } from './auth/mail.js';
 
 const isFn = (v) => typeof v === 'function';
 

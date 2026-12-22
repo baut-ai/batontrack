@@ -162,7 +162,7 @@ test('a reset: the same answer for any address, a link good once, every session 
   await settle();
   assert.equal(sent.length, 1);
   const { url, ...mail } = sent[0];
-  assert.deepEqual(mail, { kind: 'reset_password', to: 'ada@example.test', name: 'Ada <b>', minutes: 30 });
+  assert.deepEqual(mail, { kind: 'reset_password', to: 'ada@example.test', name: 'Ada <b>', server: 'batontrack', minutes: 30 });
   const path = url.slice(ORIGIN.length);
   assert.match(path, /^\/t\/reset\/[A-Za-z0-9_-]{43}$/);
   assert.ok(!JSON.stringify(db.rows('SELECT * FROM auth_tokens')).includes(path.split('/').pop()));
@@ -174,6 +174,8 @@ test('a reset: the same answer for any address, a link good once, every session 
   assert.equal((await get(path)).status, 410);
   assert.equal((await get('/t/account', before)).status, 303);
   assert.ok(await enter({ password: NEW }));
+  await settle();
+  assert.deepEqual(sent.slice(1), [{ kind: 'password_changed', to: 'ada@example.test', name: 'Ada <b>', server: 'batontrack', url: `${ORIGIN}/t/forgot` }]);
   assert.ok(db.rows("SELECT email_verified_at FROM participants WHERE id = 'ada'")[0].email_verified_at);
 });
 

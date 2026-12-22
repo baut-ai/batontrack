@@ -91,7 +91,17 @@ A team's Worker turns these on in `createWorker` (the `/worker` entry):
 With `accounts` the tracker signs its people in itself, on `<base>/login`: a participant of the tables with an address and a password. `<base>/account` changes the password and ends sessions, and `<base>/reset/<secret>` sets a password from a mailed link.
 
 - **Access beside it.** While `ACCESS_TEAM_DOMAIN` is set, a person Access signs in still gets the pages, and may set their first password on `<base>/account`. Unset it once everyone has one.
-- **Mail.** `mail: (env) => async ({ kind, to, name, url, minutes }) => ...` sends the links. Without it there is no reset page, and the login page says to ask an owner.
+- **Mail.** `mail: emailSender({ from: { email, name } })`, of the `/worker` entry, sends through a [Cloudflare Email Service](https://developers.cloudflare.com/email-service/) binding:
+
+  ```toml
+  [[send_email]]
+  name = "EMAIL"
+  allowed_sender_addresses = ["tracker@example.com"]
+  ```
+
+  The sender's domain is onboarded first (dashboard, Compute, Email Service, Email Sending). Onboarding adds a DMARC record of `p=reject` when the domain has none: check that whatever else sends mail for the domain is signed, or onboard a subdomain. The Workers Free plan sends only to verified addresses.
+
+  `texts: { reset_password: (message) => ({ subject, lines, action }) }` replaces a message's words. Another service is any `(env) => async (message) => ...`, with `message` `{ kind, to, name, server, url, minutes }`. While there is no binding, and without `mail`, there is no reset page, and the login page says to ask an owner.
 - **Passwords** have at least 10 characters and are checked against Have I Been Pwned's list; only five digits of a hash are sent there. `leaked: async (password) => 0` turns the check off.
 - **Limits.** Five failures in 15 minutes for an address and 30 for a network address; three reset links an hour for an address.
 - **Sessions** last 30 days from their last use. A new password ends all the others, and a disabled participant's stop at once.
