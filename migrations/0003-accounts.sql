@@ -28,7 +28,8 @@ CREATE TABLE sessions (
 );
 CREATE INDEX idx_sessions_participant ON sessions (participant, expires_at);
 
--- A link that adds a person. `email` set: for that address alone. The bound
+-- A link that adds a person. `email` set: for that address alone, lower-case
+-- as every address is compared. The bound
 -- on `uses` is the table's, so two people cannot both take the last one.
 CREATE TABLE invites (
   id INTEGER PRIMARY KEY, hash TEXT NOT NULL UNIQUE,
@@ -37,7 +38,7 @@ CREATE TABLE invites (
   uses INTEGER NOT NULL DEFAULT 0, created_by TEXT NOT NULL REFERENCES participants (id),
   created_at TEXT NOT NULL, expires_at TEXT NOT NULL, revoked_at TEXT,
   CHECK (uses BETWEEN 0 AND max_uses),
-  CHECK (email IS NULL OR max_uses = 1)
+  CHECK (email IS NULL OR (max_uses = 1 AND email = lower(email)))
 );
 
 -- A mailed link, good once. `email` is where it went: a link sent to an

@@ -49,6 +49,7 @@ test('an invitation is never taken more often than it allows; one for an address
   await assert.rejects(take(), /CHECK constraint failed/);
   await invite('h2', 'bo@example.test', 1);
   await assert.rejects(invite('h3', 'bo@example.test', 2), /CHECK constraint failed/);
+  await assert.rejects(invite('h4', 'Bo@example.test', 1), /CHECK constraint failed/);
   await assert.rejects(invite('h1', null, 1), /UNIQUE constraint failed/);
 });
 

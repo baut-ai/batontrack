@@ -94,7 +94,7 @@ CREATE INDEX idx_events_issue ON events (issue_id, id);
 ## invites
 
 ```sql
-CREATE TABLE invites ( id INTEGER PRIMARY KEY, hash TEXT NOT NULL UNIQUE, level TEXT NOT NULL CHECK (level IN ('owner', 'member', 'viewer')), email TEXT, max_uses INTEGER NOT NULL DEFAULT 1 CHECK (max_uses >= 1), uses INTEGER NOT NULL DEFAULT 0, created_by TEXT NOT NULL REFERENCES participants (id), created_at TEXT NOT NULL, expires_at TEXT NOT NULL, revoked_at TEXT, CHECK (uses BETWEEN 0 AND max_uses), CHECK (email IS NULL OR max_uses = 1) );
+CREATE TABLE invites ( id INTEGER PRIMARY KEY, hash TEXT NOT NULL UNIQUE, level TEXT NOT NULL CHECK (level IN ('owner', 'member', 'viewer')), email TEXT, max_uses INTEGER NOT NULL DEFAULT 1 CHECK (max_uses >= 1), uses INTEGER NOT NULL DEFAULT 0, created_by TEXT NOT NULL REFERENCES participants (id), created_at TEXT NOT NULL, expires_at TEXT NOT NULL, revoked_at TEXT, CHECK (uses BETWEEN 0 AND max_uses), CHECK (email IS NULL OR (max_uses = 1 AND email = lower(email))) );
 ```
 
 ## issue_labels
