@@ -1269,6 +1269,7 @@
   },
   "migrations": [
     "0001-baseline.sql",
-    "0002-participants.sql"
+    "0002-participants.sql",
+    "0003-accounts.sql"
   ]
 }

@@ -47,9 +47,9 @@ test('an empty database gets every engine file, then the policy\'s, each ending 
   const notes = file('0001-notes.sql', 'CREATE TABLE notes (id INTEGER PRIMARY KEY, issue_id INTEGER REFERENCES issues (id), body TEXT);');
   const { apply, refusals } = planMigrations({ engine: ENGINE, policy: policy([notes]) });
   assert.deepEqual(refusals, []);
-  assert.deepEqual(apply.map((a) => [a.ledger, a.name, a.additive]), [[LEDGER, '0001-baseline.sql', false], [LEDGER, '0002-participants.sql', true], ['my_migrations', '0001-notes.sql', true]]);
+  assert.deepEqual(apply.map((a) => [a.ledger, a.name, a.additive]), [[LEDGER, '0001-baseline.sql', false], [LEDGER, '0002-participants.sql', true], [LEDGER, '0003-accounts.sql', true], ['my_migrations', '0001-notes.sql', true]]);
   assert.equal(apply[0].statements.at(-1), `INSERT OR IGNORE INTO ${LEDGER} (name) VALUES ('0001-baseline.sql')`);
-  assert.deepEqual(apply[2].statements, [
+  assert.deepEqual(apply.at(-1).statements, [
     'CREATE TABLE notes (id INTEGER PRIMARY KEY, issue_id INTEGER REFERENCES issues (id), body TEXT)',
     "INSERT OR IGNORE INTO my_migrations (name) VALUES ('0001-notes.sql')",
   ]);
@@ -127,7 +127,7 @@ test('X3: a policy\'s own tables, references to the engine\'s, reads of them and
     INSERT OR IGNORE INTO my_migrations (name) VALUES ('0001-notes.sql');`;
   const { apply, refusals } = planMigrations({ engine: ENGINE, policy: policy([file('0001-notes.sql', text)]) });
   assert.deepEqual(refusals, []);
-  assert.deepEqual(apply.map((a) => [a.name, a.additive]), [['0001-baseline.sql', false], ['0002-participants.sql', true], ['0001-notes.sql', false]]);
+  assert.deepEqual(apply.map((a) => [a.name, a.additive]), [['0001-baseline.sql', false], ['0002-participants.sql', true], ['0003-accounts.sql', true], ['0001-notes.sql', false]]);
 });
 
 test('X3: a trigger with a body is refused: the classifier cuts it at its first ";", and "END" is no statement a policy may hold', () => {
