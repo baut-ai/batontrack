@@ -60,14 +60,15 @@ export async function newSession(db, { participant, pending = false, userAgent =
 
 /**
  * The live session of a token, or null: { hash, pending, participant: { id,
- * type, level, name, caption }, renewed }. `renewed` says the use was
- * written, and the cookie is due again.
+ * type, level, name, caption }, factor, renewed }. `factor` says the person's
+ * second factor is on; `renewed` that the use was written, and the cookie is
+ * due again.
  */
 export async function readSession(db, token, now) {
   if (typeof token !== 'string' || !TOKEN.test(token)) return null;
   const hash = await sha256Hex(token);
-  const row = await db.prepare(`SELECT s.pending, s.seen_at, p.id, p.type, p.level, p.name, p.caption
-    FROM sessions s JOIN participants p ON p.id = s.participant
+  const row = await db.prepare(`SELECT s.pending, s.seen_at, p.id, p.type, p.level, p.name, p.caption, m.confirmed_at
+    FROM sessions s JOIN participants p ON p.id = s.participant LEFT JOIN mfa_totp m ON m.participant = p.id
     WHERE s.hash = ? AND s.revoked_at IS NULL AND s.expires_at > ? AND p.disabled_at IS NULL AND p.type = 'human'`).bind(hash, now).first();
   if (!row) return null;
   const pending = row.pending === 1;
@@ -76,7 +77,7 @@ export async function readSession(db, token, now) {
     await db.prepare('UPDATE sessions SET seen_at = ?, expires_at = ? WHERE hash = ? AND revoked_at IS NULL')
       .bind(now, minutesFrom(now, SESSION_DAYS * 24 * 60), hash).run();
   }
-  return { hash, pending, renewed, participant: { id: row.id, type: row.type, level: row.level, name: row.name, caption: row.caption ?? null } };
+  return { hash, pending, renewed, factor: Boolean(row.confirmed_at), participant: { id: row.id, type: row.type, level: row.level, name: row.name, caption: row.caption ?? null } };
 }
 
 /** Ends one session, by its token. */

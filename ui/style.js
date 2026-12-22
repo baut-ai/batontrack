@@ -283,7 +283,7 @@ const ISSUE =
 const ACCOUNT =
   "main.account{max-width:var(--sp-320);margin:0 auto;padding:var(--sp-48) var(--sp-16);display:grid;gap:var(--sp-14)}main.account.wide{max-width:var(--sp-600)}" +
   "main.account h1{font-size:var(--fs-21)}main.account form.edit{margin:0}main.account form{margin:0}" +
-  "main.account .side{display:grid;gap:var(--sp-10)}main.account .account-ends{justify-content:flex-end}main.account .side.folds{display:block}main.account .person{padding:var(--sp-8) 0;min-width:0;overflow-wrap:anywhere}main.account .person b{color:var(--strong)}main.account .manage{display:grid;gap:var(--sp-10);padding-bottom:var(--sp-14)}main.account .invite{justify-content:space-between}";
+  "main.account .side{display:grid;gap:var(--sp-10)}main.account .account-ends{justify-content:flex-end}main.account .side.folds{display:block}main.account .person{padding:var(--sp-8) 0;min-width:0;overflow-wrap:anywhere}main.account .person b{color:var(--strong)}main.account .manage{display:grid;gap:var(--sp-10);padding-bottom:var(--sp-14)}main.account .qr{width:var(--sp-232);height:var(--sp-232);border-radius:var(--radius)}main.account .secret{white-space:normal;overflow-wrap:anywhere}main.account .codes{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:var(--sp-8)}main.account .invite{justify-content:space-between}";
 
 // The Dependencies page draws the panel's canvas (dependency-canvas.js): its
 // rules, with the panel's token names mapped onto this sheet's.

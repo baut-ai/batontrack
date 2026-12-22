@@ -5,7 +5,7 @@
  *   POST      <base>/team/invite       a link, mailed when it names an address
  *   POST      <base>/team/revoke       ends an invitation
  *   POST      <base>/team/add          a person by hand, with a link to set their password
- *   POST      <base>/team/person       do = level | disable | enable | link
+ *   POST      <base>/team/person       do = level | disable | enable | link | factor (resets it)
  *   GET, POST <base>/invite/<secret>   for whoever holds the link
  *
  * A link is shown once, on the answer to the form that made it, and only
@@ -20,6 +20,7 @@ import { renderDeadLink } from '../ui/account.js';
 import { formatTime } from '../ui/host.js';
 import { bad, field, good, goTo, page } from './http.js';
 import { formToken } from './csrf.js';
+import { dropFactor } from './factor.js';
 import { LINK_MINUTES } from './links.js';
 import { PASSWORD_MIN } from './passwords.js';
 import { INVITE, acceptInvite, addPerson, changePerson, createInvite, listInvites, listPeople, passwordLink, readInvite, revokeInvite } from './team.js';
@@ -27,7 +28,7 @@ import { minutesFrom } from './sessions.js';
 
 const DONE = { invited: good('The invitation is on its way.'), revoked: good('The invitation is ended.'), saved: good('Saved.'), mailed: good('The link is on its way.') };
 
-export function teamRoutes({ base, mailer, refused }) {
+export function teamRoutes({ base, mailer, refused, noticeMail }) {
   const at = { team: `${base}/team`, invite: `${base}/invite/`, reset: `${base}/reset/`, login: `${base}/login` };
   const show = (minutes, now) => formatTime(minutesFrom(now, minutes));
 
@@ -90,6 +91,11 @@ export function teamRoutes({ base, mailer, refused }) {
     if (verb === 'link') {
       const made = await passwordLink(env.DB, { participant: id, by: me.id, now });
       return made ? passLink(call, made) : team(call, { status: 422, notice: bad('Nobody enabled has that id.') });
+    }
+    if (verb === 'factor') {
+      if (!(await dropFactor(env.DB, { participant: id, by: me.id, now }))) return team(call, { status: 422, notice: bad('They have no second factor.') });
+      await noticeMail(call, id, 'factor_reset');
+      return goTo(`${at.team}?notice=saved`);
     }
     if (!['level', 'disable', 'enable'].includes(verb)) return team(call, { status: 422, notice: bad('Pick what to change.') });
     try {

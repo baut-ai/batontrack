@@ -40,14 +40,16 @@
  *                the `/ui` entry's handleUi and the host's ui (X6), or a
  *                function of env answering it; writes act as that person,
  *                and a viewer gets the pages without their forms
- *     accounts   true or { mail, leaked }: the tracker's own sign-in, with an
+ *     accounts   true or { mail, leaked, requireFactor }: the tracker's own sign-in, with an
  *                address and a password, for the participants of env.DB, and
  *                its pages under basePath (/login, /account, ...); needs
  *                pages. Access, while ACCESS_TEAM_DOMAIN is set, signs in
  *                beside it. mail: (env) => a function that sends a message, or
  *                null (emailSender, auth/mail.js); without it nobody resets a
  *                password by mail. leaked: (password) => how often a public
- *                leak holds it; Have I Been Pwned's list by default
+ *                leak holds it; Have I Been Pwned's list by default.
+ *                requireFactor: true, or a list of levels, to ask for a
+ *                second factor, which needs the secret ACCOUNTS_KEY
  *   -> { fetch(request, env, ctx), depsOf(env), handlers: { api, default } }
  *
  * The deployment sets PUBLIC_ORIGIN, the origin the tracker is reached at:
