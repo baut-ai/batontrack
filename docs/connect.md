@@ -110,7 +110,7 @@ With `accounts` the tracker signs its people in itself, on `<base>/login`: a par
   npx batontrack invite create --as ada --level member --url https://<host><base> --remote
   ```
 
-- **Passwords** have at least 10 characters and are checked against Have I Been Pwned's list; only five digits of a hash are sent there. `leaked: async (password) => 0` turns the check off.
+- **Passwords** have at least 7 characters, with a capital letter, a small letter and a digit, and are checked against Have I Been Pwned's list; only five digits of a hash are sent there. `leaked: async (password) => 0` turns the check off.
 - **A second factor.** A person turns it on in `<base>/account/factor` with an authenticator app, and gets ten recovery codes. It needs a Worker secret, `ACCOUNTS_KEY`, which encrypts the apps' secrets: `openssl rand -base64 32 | npx wrangler secret put ACCOUNTS_KEY`. Keep it: with another key the apps' codes stop working, and people sign in with a recovery code or have an owner reset them. `requireFactor: true`, or a list of levels such as `['owner']`, asks for one: whoever lacks it gets the page to set it up and nothing else.
 - **Limits.** Five wrong codes in 15 minutes for a person. Five failures in 15 minutes for an address and 30 for a network address (an IPv6 one counts by its first 64 bits); three reset links an hour for an address.
 - **Sessions** last 30 days from their last use. A new password ends all the others, and a disabled person's end at once, with their links: `enable` brings none of them back, from the team page or the terminal.

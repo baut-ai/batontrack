@@ -43,6 +43,7 @@ import { TOKENS_MAX, TOKEN_DAYS, issueToken, listTokens, revokeToken } from './t
 const PROBLEMS = {
   short: `Use at least ${PASSWORD_MIN} characters.`,
   long: 'That is longer than a password may be: 200 characters.',
+  kinds: 'Use at least one capital letter, one small letter and one digit.',
   personal: 'Your own name or address is the first thing a stranger would try. Pick something else.',
   breached: 'That password is in a public list of leaked ones. Pick something else.',
   again: 'The two passwords are not the same.',

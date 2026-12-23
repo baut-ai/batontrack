@@ -98,8 +98,9 @@ test('the account changes the password with the current one and ends the other s
   };
   await say({ current: 'wrong' }, 422, /current password is not/);
   await say({ again: 'something else' }, 422, /not the same/);
-  await say({ password: 'short', again: 'short' }, 422, /at least 10/);
-  await say({ password: 'leaked leaked leaked', again: 'leaked leaked leaked' }, 422, /leaked ones/);
+  await say({ password: 'short', again: 'short' }, 422, /at least 7/);
+  await say({ password: 'no capitals 1', again: 'no capitals 1' }, 422, /one capital letter/);
+  await say({ password: 'Leaked leaked 1', again: 'Leaked leaked 1' }, 422, /leaked ones/);
   assert.equal(where(await change({})), '/t/account?notice=changed');
   assert.equal((await get('/t/account', mine)).status, 200);
   assert.equal((await get('/t/account', other)).status, 303);
