@@ -217,7 +217,7 @@ test('password link: how the first owner gets a password; the link before it is 
   assert.ok(!h.sent.join().includes(link.split('/').pop()), 'the secret is not in the SQL');
   assert.equal(await get(first), 410);
   assert.equal(await get(link), 200);
-  assert.equal(await post(link, { password: 'staple gravel window', again: 'staple gravel window' }), 303);
+  assert.equal(await post(link, { password: 'Staple gravel window 7', again: 'Staple gravel window 7' }), 303);
   await assert.rejects(h.cli(`password link bo --as ada --url ${url}`), /connects with a token/);
   await assert.rejects(h.cli(`password link ada --as cy --url ${url}`), /no enabled owner/);
   await assert.rejects(h.cli('password link ada --as ada --url http://team.test'), /an https address/);

@@ -10,7 +10,7 @@ import {
 } from './sessions.js';
 
 const NOW = '2026-02-01T09:00:00Z';
-const PASSWORD = 'correct horse battery';
+const PASSWORD = 'Correct horse battery 1';
 const at = (minutes) => minutesFrom(NOW, minutes);
 const DAY = 24 * 60;
 
@@ -49,11 +49,14 @@ test('the hash is PBKDF2-HMAC-SHA256 as others compute it', async () => {
 
 test('a new password is refused for its length, for being the person, or for a leak', async () => {
   const who = { email: 'ada.lovelace@example.test', name: 'Ada Lovelace' };
-  assert.equal(await passwordProblem('too short', who), 'short');
+  assert.equal(await passwordProblem('Sh0rt!', who), 'short');
+  assert.equal(await passwordProblem('Seven7s', who), null);
+  assert.equal(await passwordProblem('Пароль7', who), null, 'letters of any alphabet');
+  for (const lacking of ['seven7s', 'SEVEN7S', 'SevenUp']) assert.equal(await passwordProblem(lacking, who), 'kinds', lacking);
   assert.equal(await passwordProblem('x1y2'.repeat(51), who), 'long');
   assert.equal(await passwordProblem('ADA.lovelace', who), 'personal');
   assert.equal(await passwordProblem('ada lovelace', who), 'personal');
-  assert.equal(await passwordProblem('aaaaaaaaaaaa', who), 'breached');
+  assert.equal(await passwordProblem('Aa1Aa1Aa1Aa1', who), 'breached');
   assert.equal(await passwordProblem(PASSWORD, { ...who, leaked: async () => 3 }), 'breached');
   assert.equal(await passwordProblem(PASSWORD, { ...who, leaked: async () => 0 }), null);
   assert.equal(await passwordProblem(undefined, who), 'short');

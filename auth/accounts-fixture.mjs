@@ -8,8 +8,8 @@ import { createWorker } from '../worker.js';
 import { setPassword } from './accounts.js';
 
 export const ORIGIN = 'https://team.test';
-export const PASSWORD = 'correct horse battery';
-export const NEW = 'staple gravel window';
+export const PASSWORD = 'Correct horse battery 1';
+export const NEW = 'Staple gravel window 2';
 
 export class Provider {
   constructor(options) { this.options = options; }
@@ -32,7 +32,7 @@ export async function team({ mail = true, accounts = {}, identity, env: extra = 
     ...(identity ? { identity } : {}),
     OAuthProvider: Provider,
     pages: { handleUi, ui: {} },
-    accounts: { leaked: async (p) => (p === 'leaked leaked leaked' ? 9 : 0), ...(mail ? { mail: () => async (m) => { sent.push(m); } } : {}), ...accounts },
+    accounts: { leaked: async (p) => (p === 'Leaked leaked 1' ? 9 : 0), ...(mail ? { mail: () => async (m) => { sent.push(m); } } : {}), ...accounts },
   });
   const env = { PUBLIC_ORIGIN: ORIGIN, DB: db, ...extra };
   const ctx = { waitUntil: (p) => waiting.push(p) };

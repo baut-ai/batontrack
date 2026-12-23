@@ -1,7 +1,7 @@
 // The team page, an owner's: everyone, the invitations that stand, and the
 // forms to invite, to add by hand and to change a person. And the page an
 // invitation opens. Pure, on the account pages' shell.
-import { button, field, form, hidden, newPassword, renderAccountShell } from "./account.js";
+import { button, field, form, hidden, newPassword, passwordRule, renderAccountShell } from "./account.js";
 import { escapeHtml } from "./escape.js";
 
 const LEVELS = ["member", "viewer", "owner"];
@@ -72,7 +72,7 @@ export function renderInvite({ server, action, invite, login, min, notice, value
     body: "<p>" + escapeHtml(invite.by) + " invites you as " + (invite.level === "owner" ? "an " : "a ") + "<b>" + escapeHtml(invite.level) + "</b>: " + SAYS[invite.level] + ".</p>" +
       form(action, field("Your name", "name", 'required maxlength="80" autocomplete="name" value="' + escapeHtml(values.name ?? "") + '"') +
         field("Email", "email", 'type="email" required maxlength="254" autocomplete="username" value="' + escapeHtml(email) + '"' + (invite.email ? " readonly" : "")) +
-        field("Password", "password", newPassword(min), "At least " + min + " characters. A few unrelated words work well.") +
+        field("Password", "password", newPassword(min), passwordRule(min)) +
         field("The same again", "again", newPassword(min)) + button("Join")) +
       '<p class="dim">Have an account already? <a href="' + escapeHtml(login) + '">Sign in</a>.</p>',
   });

@@ -10,8 +10,10 @@
  */
 export const ITERATIONS = 100_000;
 /** Length in characters. The top bounds the work a stranger can ask for. */
-export const PASSWORD_MIN = 10;
+export const PASSWORD_MIN = 7;
 export const PASSWORD_MAX = 200;
+/** What a new password holds at least one of, in any alphabet. One set under an older rule still signs in. */
+const KINDS = [/\p{Lu}/u, /\p{Ll}/u, /\p{Nd}/u];
 
 const SALT_BYTES = 16;
 const KEY_BYTES = 32;
@@ -60,7 +62,8 @@ export const needsRehash = (hash) => Number(HASH.exec(hash)?.[1] ?? 0) < ITERATI
 
 /**
  * Why a new password is refused, or null: 'short', 'long', 'personal' (it is
- * the person's address or name) or 'breached' (it is in a public leak).
+ * the person's address or name), 'kinds' (no capital letter, no small one or
+ * no digit) or 'breached' (it is in a public leak).
  * `leaked(password)` answers how often a leak holds it; left out, that is not
  * asked.
  */
@@ -71,6 +74,7 @@ export async function passwordProblem(password, { email = '', name = '', leaked 
   if (length > PASSWORD_MAX) return 'long';
   const lower = value.toLowerCase();
   if ([email, email.split('@')[0], name].some((own) => own && own.toLowerCase() === lower)) return 'personal';
+  if (!KINDS.every((kind) => kind.test(value))) return 'kinds';
   if (new Set(lower).size < 4) return 'breached';
   return leaked && (await leaked(value)) > 0 ? 'breached' : null;
 }

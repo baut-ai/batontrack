@@ -13,6 +13,8 @@ export const field = (label, name, attrs, hint = "") =>
 export const button = (text, kind = "primary") => '<button class="btn ' + kind + '" type="submit">' + escapeHtml(text) + "</button>";
 export const form = (action, inner) => '<form class="edit" method="post" action="' + escapeHtml(action) + '">' + inner + "</form>";
 const note = (notice) => (notice ? '<div class="verdict' + (notice.ok ? "" : " bad") + '" role="' + (notice.ok ? "status" : "alert") + '"><span>' + escapeHtml(notice.text) + "</span></div>" : "");
+/** What a new password needs, in words (auth/passwords.js holds the rule). */
+export const passwordRule = (min) => "At least " + min + " characters, with a capital letter, a small letter and a digit.";
 export const newPassword = (min) => 'type="password" autocomplete="new-password" required minlength="' + min + '"';
 
 /** A page of its own: a title, a notice, a body. */
@@ -51,7 +53,7 @@ export function renderSetPassword({ server, action, email, first, min, notice })
   return renderAccountShell({
     server, title: first ? "Set your password" : "Set a new password", notice,
     body: form(action, field("Email", "email", 'type="email" autocomplete="username" readonly value="' + escapeHtml(email) + '"') +
-      field("New password", "password", newPassword(min) + " autofocus", "At least " + min + " characters. A few unrelated words work well.") +
+      field("New password", "password", newPassword(min) + " autofocus", passwordRule(min)) +
       field("The same again", "again", newPassword(min)) + button("Save the password")),
   });
 }
@@ -112,7 +114,7 @@ export function renderAccount({ server, base, person, token, hasPassword, factor
       '<section class="side"><h2 class="section-label">Password</h2>' +
       form(base + "/account/password", csrf + '<input type="hidden" autocomplete="username" value="' + escapeHtml(person.email) + '">' +
         (hasPassword ? field("Current password", "current", 'type="password" autocomplete="current-password" required') : "<p>You have no password here yet.</p>") +
-        field("New password", "password", newPassword(min), "At least " + min + " characters. Saving it signs you out everywhere else and disconnects your clients" + (tokens ? " and agents." : ".")) +
+        field("New password", "password", newPassword(min), passwordRule(min) + " Saving it signs you out everywhere else and disconnects your clients" + (tokens ? " and agents." : ".")) +
         field("The same again", "again", newPassword(min)) + '<div class="btnrow">' + button(hasPassword ? "Change the password" : "Set the password") + "</div>") + "</section>" +
       '<section class="side"><h2 class="section-label">Two-factor sign-in</h2><p>' + (factor ? "On. " : "Off. ") + '<a href="' + escapeHtml(base + "/account/factor") + '">' + (factor ? "Recovery codes and more" : "Set it up") + "</a></p></section>" +
       '<section class="side"><h2 class="section-label">Signed in <span class="count">' + sessions.length + "</span></h2>" +
